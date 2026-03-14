@@ -1,0 +1,2354 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Legal Diary — वकील डायरी</title>
+
+  <!-- PWA Meta Tags -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Legal Diary">
+  <meta name="theme-color" content="#2c1810">
+  <meta name="description" content="वकीलों के लिए केस, डायरी और फीस ट्रैकर">
+
+  <!-- PWA Manifest -->
+  <link rel="manifest" href="manifest.json">
+
+  <!-- App Icon (SVG inline as data URI) -->
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="icon" type="image/png" href="icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Noto+Sans+Devanagari:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #1a1208;
+    --parchment: #faf6ef;
+    --gold: #c8960c;
+    --gold-light: #f0d060;
+    --deep: #2c1810;
+    --red: #c0392b;
+    --green: #1a6b3c;
+    --blue: #1a3a6b;
+    --surface: #fff9f0;
+    --border: #e8d9c0;
+    --muted: #8a7560;
+    --shadow: rgba(28,16,4,0.15);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    font-family: 'Noto Sans Devanagari', sans-serif;
+    background: var(--parchment);
+    color: var(--ink);
+    max-width: 430px;
+    margin: 0 auto;
+    min-height: 100vh;
+    position: relative;
+    background-image: 
+      repeating-linear-gradient(0deg, transparent, transparent 31px, rgba(200,150,12,0.08) 31px, rgba(200,150,12,0.08) 32px);
+  }
+
+  /* TOP BAR */
+  .topbar {
+    background: linear-gradient(135deg, var(--deep) 0%, #3d2318 100%);
+    padding: 16px 20px 14px;
+    display: flex; align-items: center; justify-content: space-between;
+    position: sticky; top: 0; z-index: 100;
+    box-shadow: 0 3px 20px var(--shadow);
+  }
+  .topbar-logo {
+    display: flex; align-items: center; gap: 10px;
+  }
+  .topbar-logo .scale-icon {
+    width: 34px; height: 34px;
+    background: var(--gold);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+    box-shadow: 0 2px 8px rgba(200,150,12,0.4);
+  }
+  .topbar-title {
+    font-family: 'Playfair Display', serif;
+    color: var(--gold-light);
+    font-size: 20px;
+    line-height: 1.1;
+  }
+  .topbar-subtitle { color: rgba(255,255,255,0.5); font-size: 11px; }
+  .topbar-date {
+    text-align: right;
+    color: rgba(255,255,255,0.7);
+    font-size: 11px;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  /* STATS STRIP */
+  .stats-strip {
+    display: grid; grid-template-columns: repeat(3,1fr);
+    gap: 1px; background: var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+  .stat-box {
+    background: var(--surface);
+    padding: 12px 8px;
+    text-align: center;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  .stat-box:active { background: #ffefd0; }
+  .stat-num {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 22px; font-weight: 500;
+    color: var(--deep);
+    display: block;
+  }
+  .stat-num.red { color: var(--red); }
+  .stat-num.green { color: var(--green); }
+  .stat-num.blue { color: var(--blue); }
+  .stat-label { font-size: 10px; color: var(--muted); margin-top: 2px; }
+
+  /* TABS */
+  .tabs {
+    display: flex;
+    background: var(--deep);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab {
+    flex: 1; min-width: 70px;
+    padding: 11px 8px;
+    color: rgba(255,255,255,0.5);
+    font-size: 11px; text-align: center;
+    cursor: pointer; border: none; background: none;
+    transition: all 0.2s;
+    white-space: nowrap;
+    font-family: 'Noto Sans Devanagari', sans-serif;
+  }
+  .tab.active {
+    color: var(--gold-light);
+    border-bottom: 3px solid var(--gold);
+    font-weight: 600;
+  }
+  .tab .tab-icon { display: block; font-size: 16px; margin-bottom: 2px; }
+
+  /* VIEWS */
+  .view { display: none; padding: 16px; animation: fadeIn 0.25s ease; }
+  .view.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+  /* SECTION HEADERS */
+  .section-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 14px;
+  }
+  .section-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 18px; color: var(--deep);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .section-title::before {
+    content: ''; width: 4px; height: 20px;
+    background: var(--gold); border-radius: 2px; display: block;
+  }
+
+  /* ADD BTN */
+  .btn-add {
+    background: var(--gold);
+    color: var(--deep);
+    border: none; border-radius: 20px;
+    padding: 7px 14px; font-size: 13px; font-weight: 600;
+    cursor: pointer;
+    display: flex; align-items: center; gap: 4px;
+    box-shadow: 0 2px 8px rgba(200,150,12,0.3);
+    font-family: 'Noto Sans Devanagari', sans-serif;
+    transition: transform 0.15s;
+  }
+  .btn-add:active { transform: scale(0.96); }
+
+  /* CASE CARD */
+  .case-card {
+    background: white;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    margin-bottom: 12px;
+    overflow: hidden;
+    box-shadow: 0 2px 10px var(--shadow);
+    transition: transform 0.15s, box-shadow 0.15s;
+  }
+  .case-card:active { transform: scale(0.99); }
+  .case-card-header {
+    padding: 12px 14px 10px;
+    border-bottom: 1px dashed var(--border);
+    cursor: pointer;
+  }
+  .case-top { display: flex; justify-content: space-between; align-items: flex-start; }
+  .case-number {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px; color: var(--muted);
+    background: #f5ede0;
+    padding: 2px 8px; border-radius: 10px;
+  }
+  .status-pill {
+    font-size: 10px; font-weight: 600;
+    padding: 2px 9px; border-radius: 10px;
+    letter-spacing: 0.3px;
+  }
+  .status-active { background: #dcf5e7; color: #1a6b3c; }
+  .status-pending { background: #fff3cd; color: #856404; }
+  .status-closed { background: #f5f5f5; color: #666; }
+  .case-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 15px; color: var(--ink);
+    margin: 7px 0 3px;
+    line-height: 1.3;
+  }
+  .case-meta {
+    font-size: 12px; color: var(--muted);
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  }
+  .case-meta span { display: flex; align-items: center; gap: 4px; }
+  .case-card-body { padding: 10px 14px; }
+  .case-next-date {
+    display: flex; align-items: center; gap: 8px;
+    background: linear-gradient(90deg, #fff8e8, #fffdf5);
+    border: 1px solid var(--gold);
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 12px;
+  }
+  .date-badge {
+    background: var(--gold);
+    color: var(--deep);
+    border-radius: 8px;
+    padding: 4px 10px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px; font-weight: 500;
+    white-space: nowrap;
+  }
+  .date-label { color: var(--muted); font-size: 11px; }
+  .date-purpose { color: var(--ink); font-weight: 500; font-size: 12px; }
+
+  /* TODAY'S HEARINGS */
+  .today-card {
+    background: linear-gradient(135deg, var(--deep), #3d2318);
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin-bottom: 12px;
+    color: white;
+    box-shadow: 0 4px 16px var(--shadow);
+  }
+  .today-header {
+    font-size: 11px; color: var(--gold-light);
+    font-weight: 600; text-transform: uppercase;
+    letter-spacing: 1px; margin-bottom: 10px;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .hearing-item {
+    display: flex; align-items: center; gap: 12px;
+    padding: 8px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+  }
+  .hearing-item:last-child { border-bottom: none; }
+  .hearing-time {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px; color: var(--gold-light);
+    min-width: 48px;
+  }
+  .hearing-info { flex: 1; }
+  .hearing-case { font-size: 13px; font-weight: 500; }
+  .hearing-court { font-size: 11px; color: rgba(255,255,255,0.55); }
+  .hearing-check {
+    width: 24px; height: 24px; border-radius: 50%;
+    border: 2px solid rgba(255,255,255,0.3);
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+    font-size: 12px; transition: all 0.2s;
+  }
+  .hearing-check.done { background: var(--gold); border-color: var(--gold); }
+
+  /* DIARY ENTRIES */
+  .diary-entry {
+    background: white;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--gold);
+    margin-bottom: 12px;
+    padding: 13px 14px;
+    box-shadow: 0 2px 8px var(--shadow);
+    cursor: pointer;
+    transition: transform 0.15s;
+  }
+  .diary-entry:active { transform: scale(0.99); }
+  .diary-entry-date {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px; color: var(--muted); margin-bottom: 5px;
+  }
+  .diary-entry-title { font-weight: 600; font-size: 14px; margin-bottom: 4px; }
+  .diary-entry-preview { font-size: 12px; color: var(--muted); line-height: 1.5; }
+  .diary-entry-tags { margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap; }
+  .tag {
+    font-size: 10px; padding: 2px 8px; border-radius: 10px;
+    font-weight: 500;
+  }
+  .tag-court { background: #dbeafe; color: #1e40af; }
+  .tag-client { background: #d1fae5; color: #065f46; }
+  .tag-urgent { background: #fee2e2; color: #991b1b; }
+  .tag-fee { background: #fef3c7; color: #92400e; }
+
+  /* MODAL / FORM */
+  .modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.5);
+    z-index: 200; display: none;
+    align-items: flex-end; justify-content: center;
+    backdrop-filter: blur(3px);
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: var(--surface);
+    width: 100%; max-width: 430px;
+    border-radius: 20px 20px 0 0;
+    padding: 20px 20px 32px;
+    max-height: 90vh; overflow-y: auto;
+    animation: slideUp 0.3s ease;
+  }
+  @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+  .modal-handle {
+    width: 40px; height: 4px; background: var(--border);
+    border-radius: 2px; margin: 0 auto 16px;
+  }
+  .modal-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 18px; color: var(--deep);
+    margin-bottom: 16px;
+  }
+
+  /* FORM FIELDS */
+  .field { margin-bottom: 14px; }
+  .field label {
+    display: block; font-size: 12px; font-weight: 600;
+    color: var(--muted); margin-bottom: 5px;
+    text-transform: uppercase; letter-spacing: 0.5px;
+  }
+  .field input, .field select, .field textarea {
+    width: 100%;
+    padding: 10px 14px;
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    font-family: 'Noto Sans Devanagari', sans-serif;
+    font-size: 14px; color: var(--ink);
+    background: white;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .field input:focus, .field select:focus, .field textarea:focus {
+    border-color: var(--gold);
+  }
+  .field textarea { resize: vertical; min-height: 80px; }
+  .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  .btn-primary {
+    width: 100%;
+    background: linear-gradient(135deg, var(--deep), #3d2318);
+    color: var(--gold-light);
+    border: none; border-radius: 12px;
+    padding: 14px; font-size: 15px; font-weight: 600;
+    cursor: pointer; margin-top: 4px;
+    font-family: 'Noto Sans Devanagari', sans-serif;
+    box-shadow: 0 4px 16px var(--shadow);
+    transition: transform 0.15s;
+  }
+  .btn-primary:active { transform: scale(0.98); }
+  .btn-cancel {
+    width: 100%; background: none;
+    border: 1.5px solid var(--border);
+    color: var(--muted);
+    border-radius: 12px; padding: 12px;
+    font-size: 14px; cursor: pointer; margin-top: 8px;
+    font-family: 'Noto Sans Devanagari', sans-serif;
+  }
+
+  /* FEES TRACKER */
+  .fee-row {
+    background: white;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    padding: 12px 14px;
+    margin-bottom: 10px;
+    display: flex; align-items: center; justify-content: space-between;
+    box-shadow: 0 1px 6px var(--shadow);
+  }
+  .fee-info { flex: 1; }
+  .fee-client { font-weight: 600; font-size: 14px; }
+  .fee-case { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .fee-amount { text-align: right; }
+  .fee-received { color: var(--green); font-weight: 700; font-size: 16px; font-family: 'JetBrains Mono', monospace; }
+  .fee-pending { color: var(--red); font-weight: 700; font-size: 16px; font-family: 'JetBrains Mono', monospace; }
+  .fee-status-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    display: inline-block; margin-right: 6px;
+  }
+
+  /* EMPTY STATE */
+  .empty-state {
+    text-align: center; padding: 40px 20px; color: var(--muted);
+  }
+  .empty-state .empty-icon { font-size: 48px; margin-bottom: 12px; }
+  .empty-state p { font-size: 14px; }
+
+  /* FAB */
+  .fab {
+    position: fixed; bottom: 80px; right: 20px;
+    width: 56px; height: 56px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--gold), #e6a800);
+    color: var(--deep);
+    font-size: 24px; border: none; cursor: pointer;
+    box-shadow: 0 4px 20px rgba(200,150,12,0.4);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 50; transition: transform 0.15s;
+  }
+  .fab:active { transform: scale(0.92); }
+
+  /* BOTTOM NAV */
+  .bottom-nav {
+    position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
+    width: 100%; max-width: 430px;
+    background: var(--deep);
+    display: flex;
+    padding: 8px 0 12px;
+    z-index: 100;
+    border-top: 1px solid rgba(255,255,255,0.08);
+  }
+  .nav-item {
+    flex: 1; display: flex; flex-direction: column;
+    align-items: center; gap: 3px;
+    cursor: pointer; color: rgba(255,255,255,0.4);
+    font-size: 10px; transition: color 0.2s;
+    border: none; background: none;
+    font-family: 'Noto Sans Devanagari', sans-serif;
+  }
+  .nav-item.active { color: var(--gold-light); }
+  .nav-item .nav-icon { font-size: 20px; }
+
+  .spacer { height: 80px; }
+
+  /* SEARCH BAR */
+  .search-bar {
+    display: flex; align-items: center;
+    background: white; border: 1.5px solid var(--border);
+    border-radius: 12px; padding: 8px 14px; gap: 8px;
+    margin-bottom: 14px;
+    box-shadow: 0 2px 8px var(--shadow);
+  }
+  .search-bar input {
+    border: none; outline: none; flex: 1;
+    font-family: 'Noto Sans Devanagari', sans-serif;
+    font-size: 14px; background: none; color: var(--ink);
+  }
+  .search-bar input::placeholder { color: var(--muted); }
+
+  /* CALENDAR STRIP */
+  .cal-strip {
+    display: flex; gap: 8px; overflow-x: auto;
+    scrollbar-width: none; padding-bottom: 4px; margin-bottom: 16px;
+  }
+  .cal-strip::-webkit-scrollbar { display: none; }
+  .cal-day {
+    flex-shrink: 0; width: 46px; text-align: center;
+    border-radius: 10px; padding: 8px 4px; cursor: pointer;
+    border: 1.5px solid var(--border); background: white;
+    transition: all 0.2s;
+  }
+  .cal-day.today {
+    background: var(--deep); border-color: var(--deep); color: white;
+  }
+  .cal-day.has-hearing { border-color: var(--gold); }
+  .cal-day-name { font-size: 10px; color: var(--muted); display: block; }
+  .cal-day.today .cal-day-name { color: rgba(255,255,255,0.6); }
+  .cal-day-num { font-size: 16px; font-weight: 600; display: block; margin: 2px 0; }
+  .cal-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--gold); margin: 0 auto; }
+
+  /* DETAIL VIEW */
+  .detail-view {
+    position: fixed; inset: 0; background: var(--parchment);
+    z-index: 150; display: none; overflow-y: auto;
+    max-width: 430px; left: 50%; transform: translateX(-50%);
+  }
+  .detail-view.open { display: block; animation: slideIn 0.3s ease; }
+  @keyframes slideIn { from { transform: translateX(calc(-50% + 100%)); } to { transform: translateX(-50%); } }
+  .detail-header {
+    background: linear-gradient(135deg, var(--deep), #3d2318);
+    padding: 16px 16px 20px;
+  }
+  .back-btn {
+    color: var(--gold-light); font-size: 14px; cursor: pointer;
+    display: flex; align-items: center; gap: 6px;
+    background: none; border: none;
+    font-family: 'Noto Sans Devanagari', sans-serif;
+    margin-bottom: 12px;
+  }
+  .detail-case-num { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: rgba(255,255,255,0.5); margin-bottom: 4px; }
+  .detail-title { font-family: 'Playfair Display', serif; font-size: 20px; color: white; margin-bottom: 8px; }
+  .detail-body { padding: 16px; }
+  .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+  .info-item { background: white; border-radius: 10px; padding: 12px; border: 1px solid var(--border); }
+  .info-item-label { font-size: 10px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+  .info-item-val { font-size: 14px; font-weight: 500; margin-top: 3px; }
+  .timeline { margin-top: 16px; }
+  .timeline-title { font-family: 'Playfair Display', serif; font-size: 16px; color: var(--deep); margin-bottom: 12px; }
+  .timeline-item { display: flex; gap: 12px; margin-bottom: 14px; }
+  .timeline-dot-col { display: flex; flex-direction: column; align-items: center; }
+  .t-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--gold); flex-shrink: 0; margin-top: 4px; }
+  .t-line { flex: 1; width: 2px; background: var(--border); margin: 4px 0; }
+  .timeline-content { flex: 1; padding-bottom: 4px; }
+  .t-date { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--muted); }
+  .t-action { font-size: 13px; font-weight: 500; margin-top: 2px; }
+  .t-note { font-size: 12px; color: var(--muted); margin-top: 2px; line-height: 1.4; }
+
+  /* Scrollable content area */
+  .content-area { padding-bottom: 16px; }
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div class="topbar-logo">
+    <div class="scale-icon">⚖️</div>
+    <div>
+      <div class="topbar-title">Legal Diary</div>
+      <div class="topbar-subtitle">वकील डायरी</div>
+    </div>
+  </div>
+  <div class="topbar-date" id="topbarDate"></div>
+</div>
+
+<!-- STATS STRIP -->
+<div class="stats-strip">
+  <div class="stat-box">
+    <span class="stat-num blue" id="totalCases">0</span>
+    <div class="stat-label">कुल केस</div>
+  </div>
+  <div class="stat-box">
+    <span class="stat-num red" id="todayHearings">0</span>
+    <div class="stat-label">आज की पेशी</div>
+  </div>
+  <div class="stat-box">
+    <span class="stat-num green" id="totalFees">₹0</span>
+    <div class="stat-label">फीस प्राप्त</div>
+  </div>
+</div>
+
+<!-- TABS -->
+<div class="tabs">
+  <button class="tab active" onclick="switchTab('dashboard')"><span class="tab-icon">🏠</span>डैशबोर्ड</button>
+  <button class="tab" onclick="switchTab('cases')"><span class="tab-icon">📁</span>केस</button>
+  <button class="tab" onclick="switchTab('diary')"><span class="tab-icon">📝</span>डायरी</button>
+  <button class="tab" onclick="switchTab('calendar')"><span class="tab-icon">📅</span>कैलेंडर</button>
+  <button class="tab" onclick="switchTab('fees')"><span class="tab-icon">💰</span>फीस</button>
+  <button class="tab" onclick="switchTab('backup')"><span class="tab-icon">💾</span>बैकअप</button>
+  <button class="tab" onclick="switchTab('settings')"><span class="tab-icon">⚙️</span>प्रोफाइल</button>
+</div>
+
+<!-- ===== DASHBOARD VIEW ===== -->
+<div id="view-dashboard" class="view active">
+  <div class="content-area">
+
+    <!-- Today's hearings -->
+    <div class="today-card" id="todayCard">
+      <div class="today-header">🔔 आज की पेशी</div>
+      <div id="todayHearingsList">
+        <div style="color:rgba(255,255,255,0.5);font-size:13px;text-align:center;padding:10px 0;">कोई पेशी नहीं</div>
+      </div>
+    </div>
+
+    <!-- Recent Cases -->
+    <div class="section-header">
+      <div class="section-title">हाल के केस</div>
+      <button class="btn-add" onclick="switchTab('cases')">सभी देखें</button>
+    </div>
+    <div id="recentCasesList"></div>
+
+    <!-- Quick Diary -->
+    <div class="section-header" style="margin-top:16px;">
+      <div class="section-title">हाल की डायरी</div>
+      <button class="btn-add" onclick="switchTab('diary')">सभी देखें</button>
+    </div>
+    <div id="recentDiaryList"></div>
+
+  </div>
+</div>
+
+<!-- ===== CASES VIEW ===== -->
+<div id="view-cases" class="view">
+  <div class="section-header">
+    <div class="section-title">मेरे केस</div>
+    <button class="btn-add" onclick="openModal('caseModal')">+ नया केस</button>
+  </div>
+  <div class="search-bar">
+    <span>🔍</span>
+    <input type="text" placeholder="केस नंबर, पार्टी या कोर्ट से खोजें..." oninput="filterCases(this.value)" id="caseSearch">
+  </div>
+  <div id="casesList"></div>
+  <div class="spacer"></div>
+</div>
+
+<!-- ===== DIARY VIEW ===== -->
+<div id="view-diary" class="view">
+  <div class="section-header">
+    <div class="section-title">डायरी</div>
+    <button class="btn-add" onclick="openModal('diaryModal')">+ नई एंट्री</button>
+  </div>
+  <div id="diaryList"></div>
+  <div class="spacer"></div>
+</div>
+
+<!-- ===== CALENDAR VIEW ===== -->
+<div id="view-calendar" class="view">
+  <div class="section-title" style="margin-bottom:14px;">पेशी कैलेंडर</div>
+  <div class="cal-strip" id="calStrip"></div>
+  <div id="calEvents"></div>
+  <div class="spacer"></div>
+</div>
+
+<!-- ===== FEES VIEW ===== -->
+<div id="view-fees" class="view">
+  <div class="section-header">
+    <div class="section-title">फीस ट्रैकर</div>
+    <button class="btn-add" onclick="openModal('feeModal')">+ नई फीस</button>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;">
+    <div style="background:linear-gradient(135deg,#1a6b3c,#2d9e5f);border-radius:12px;padding:14px;color:white;">
+      <div style="font-size:11px;opacity:0.7;margin-bottom:4px;">कुल प्राप्त</div>
+      <div style="font-family:'JetBrains Mono',monospace;font-size:20px;font-weight:700;" id="totalReceived">₹0</div>
+    </div>
+    <div style="background:linear-gradient(135deg,#c0392b,#e74c3c);border-radius:12px;padding:14px;color:white;">
+      <div style="font-size:11px;opacity:0.7;margin-bottom:4px;">बकाया</div>
+      <div style="font-family:'JetBrains Mono',monospace;font-size:20px;font-weight:700;" id="totalPending">₹0</div>
+    </div>
+  </div>
+  <div id="feesList"></div>
+  <div class="spacer"></div>
+</div>
+
+<!-- ===== BACKUP VIEW ===== -->
+<div id="view-backup" class="view">
+  <div class="section-title" style="margin-bottom:16px;">💾 बैकअप और रिस्टोर</div>
+
+  <!-- Export Section -->
+  <div style="background:white;border-radius:14px;border:1px solid var(--border);padding:16px;margin-bottom:14px;box-shadow:0 2px 10px var(--shadow);">
+    <div style="font-family:'Playfair Display',serif;font-size:16px;color:var(--deep);margin-bottom:4px;">📤 डेटा Export करें</div>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:14px;">अपना सारा डेटा डाउनलोड करें — केस, डायरी, फीस सब</div>
+    
+    <button onclick="exportJSON()" style="width:100%;background:linear-gradient(135deg,#1a3a6b,#2d5a9e);color:white;border:none;border-radius:10px;padding:13px;font-size:14px;font-weight:600;cursor:pointer;margin-bottom:10px;font-family:'Noto Sans Devanagari',sans-serif;display:flex;align-items:center;justify-content:center;gap:8px;">
+      📦 JSON Backup (सबसे सुरक्षित)
+    </button>
+    
+    <button onclick="exportCSV()" style="width:100%;background:linear-gradient(135deg,#1a6b3c,#2d9e5f);color:white;border:none;border-radius:10px;padding:13px;font-size:14px;font-weight:600;cursor:pointer;margin-bottom:10px;font-family:'Noto Sans Devanagari',sans-serif;display:flex;align-items:center;justify-content:center;gap:8px;">
+      📊 Excel/CSV (केस लिस्ट)
+    </button>
+    
+    <button onclick="exportPDF()" style="width:100%;background:linear-gradient(135deg,#c0392b,#e74c3c);color:white;border:none;border-radius:10px;padding:13px;font-size:14px;font-weight:600;cursor:pointer;font-family:'Noto Sans Devanagari',sans-serif;display:flex;align-items:center;justify-content:center;gap:8px;">
+      📄 PDF Report (प्रिंट के लिए)
+    </button>
+  </div>
+
+  <!-- Import Section -->
+  <div style="background:white;border-radius:14px;border:1px solid var(--border);padding:16px;margin-bottom:14px;box-shadow:0 2px 10px var(--shadow);">
+    <div style="font-family:'Playfair Display',serif;font-size:16px;color:var(--deep);margin-bottom:4px;">📥 डेटा Restore करें</div>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:14px;">पहले से save किया JSON backup यहाँ load करें</div>
+    <label style="width:100%;background:#f5ede0;border:2px dashed var(--gold);border-radius:10px;padding:20px;display:flex;flex-direction:column;align-items:center;gap:8px;cursor:pointer;">
+      <span style="font-size:32px;">📂</span>
+      <span style="font-size:14px;font-weight:600;color:var(--deep);">JSON file चुनें</span>
+      <span style="font-size:11px;color:var(--muted);">legal-diary-backup.json</span>
+      <input type="file" accept=".json" onchange="importJSON(this)" style="display:none">
+    </label>
+  </div>
+
+  <!-- Stats -->
+  <div style="background:linear-gradient(135deg,var(--deep),#3d2318);border-radius:14px;padding:16px;color:white;">
+    <div style="font-size:12px;color:var(--gold-light);font-weight:600;margin-bottom:12px;">📊 डेटा सारांश</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;" id="backupStats"></div>
+  </div>
+
+  <div class="spacer"></div>
+</div>
+
+
+<!-- ===== SETTINGS VIEW ===== -->
+<div id="view-settings" class="view">
+  <div class="section-title" style="margin-bottom:16px;">⚙️ वकील प्रोफाइल</div>
+
+  <div style="background:white;border-radius:14px;border:1px solid var(--border);padding:16px;margin-bottom:14px;box-shadow:0 2px 10px var(--shadow);">
+    <div style="font-family:'Playfair Display',serif;font-size:16px;color:var(--deep);margin-bottom:14px;">👨‍⚖️ आपकी जानकारी</div>
+    <div class="field">
+      <label>वकील का पूरा नाम</label>
+      <input type="text" id="profName" placeholder="जैसे: अधिवक्ता राजेश शर्मा">
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label>मोबाइल नंबर</label>
+        <input type="tel" id="profPhone" placeholder="98XXXXXXXX">
+      </div>
+      <div class="field">
+        <label>पंजीयन नंबर</label>
+        <input type="text" id="profRegNum" placeholder="Bar Council No.">
+      </div>
+    </div>
+    <div class="field">
+      <label>Bar Council / जिला</label>
+      <input type="text" id="profBar" placeholder="जैसे: राजस्थान बार काउंसिल, जयपुर">
+    </div>
+    <div class="field">
+      <label>कार्यालय पता</label>
+      <textarea id="profAddress" rows="2" placeholder="कार्यालय का पता..."></textarea>
+    </div>
+    <div class="field">
+      <label>WhatsApp Signature (संदेश के अंत में)</label>
+      <textarea id="profSignature" rows="3" placeholder="जैसे: अधिवक्ता राजेश शर्मा&#10;📞 98XXXXXXXX&#10;राजस्थान बार काउंसिल"></textarea>
+    </div>
+    <button onclick="saveProfile()" style="
+      width:100%; background:linear-gradient(135deg,var(--deep),#3d2318);
+      color:var(--gold-light); border:none; border-radius:12px;
+      padding:14px; font-size:15px; font-weight:600; cursor:pointer;
+      font-family:'Noto Sans Devanagari',sans-serif;
+      box-shadow:0 4px 16px var(--shadow);
+    ">✅ प्रोफाइल सहेजें</button>
+  </div>
+
+  <!-- Profile Preview -->
+  <div style="background:linear-gradient(135deg,var(--deep),#3d2318);border-radius:14px;padding:16px;color:white;margin-bottom:14px;">
+    <div style="font-size:12px;color:var(--gold-light);font-weight:600;margin-bottom:12px;">👁️ WhatsApp में ऐसा दिखेगा</div>
+    <div id="profilePreview" style="font-size:13px;line-height:1.8;color:rgba(255,255,255,0.85);white-space:pre-line;background:rgba(255,255,255,0.05);border-radius:10px;padding:12px;"></div>
+  </div>
+
+  <!-- Reminder Settings -->
+  <div style="background:white;border-radius:14px;border:1px solid var(--border);padding:16px;margin-bottom:14px;box-shadow:0 2px 10px var(--shadow);">
+    <div style="font-family:'Playfair Display',serif;font-size:16px;color:var(--deep);margin-bottom:4px;">⏰ पेशी Reminder</div>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:14px;">पेशी से कितने दिन पहले reminder चाहिए?</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;" id="reminderOptions">
+      <button onclick="setReminderDays(1)" class="rem-btn" data-days="1" style="flex:1;min-width:60px;padding:10px;border-radius:10px;border:1.5px solid var(--border);background:#f5ede0;font-size:13px;cursor:pointer;font-family:'Noto Sans Devanagari',sans-serif;">1 दिन</button>
+      <button onclick="setReminderDays(2)" class="rem-btn" data-days="2" style="flex:1;min-width:60px;padding:10px;border-radius:10px;border:1.5px solid var(--border);background:#f5ede0;font-size:13px;cursor:pointer;font-family:'Noto Sans Devanagari',sans-serif;">2 दिन</button>
+      <button onclick="setReminderDays(3)" class="rem-btn" data-days="3" style="flex:1;min-width:60px;padding:10px;border-radius:10px;border:1.5px solid var(--border);background:#f5ede0;font-size:13px;cursor:pointer;font-family:'Noto Sans Devanagari',sans-serif;">3 दिन</button>
+      <button onclick="setReminderDays(7)" class="rem-btn" data-days="7" style="flex:1;min-width:60px;padding:10px;border-radius:10px;border:1.5px solid var(--border);background:#f5ede0;font-size:13px;cursor:pointer;font-family:'Noto Sans Devanagari',sans-serif;">1 सप्ताह</button>
+    </div>
+    <div style="margin-top:12px;">
+      <button onclick="checkAndRemind()" style="
+        width:100%;background:linear-gradient(135deg,#c8960c,#e6a800);
+        color:var(--deep);border:none;border-radius:10px;padding:12px;
+        font-size:14px;font-weight:600;cursor:pointer;
+        font-family:'Noto Sans Devanagari',sans-serif;
+      ">🔔 आज के Reminders देखें</button>
+    </div>
+    <div id="reminderList" style="margin-top:12px;"></div>
+  </div>
+
+  <div class="spacer"></div>
+</div>
+
+<!-- ===== CASE DETAIL VIEW ===== -->
+<div id="caseDetailView" class="detail-view">
+  <div class="detail-header">
+    <button class="back-btn" onclick="closeDetail()">← वापस जाएं</button>
+    <div class="detail-case-num" id="detailCaseNum"></div>
+    <div class="detail-title" id="detailTitle"></div>
+    <div id="detailStatus"></div>
+  </div>
+  <div class="detail-body">
+    <div class="info-grid" id="detailInfoGrid"></div>
+    <div class="timeline">
+      <div class="timeline-title">📋 पेशी इतिहास</div>
+      <div id="detailTimeline"></div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px;">
+      <button class="btn-add" style="width:100%;justify-content:center;" onclick="addHearingToCase()">+ पेशी जोड़ें</button>
+      <button onclick="sendWhatsAppFromDetail()" id="detailWhatsappBtn" style="
+        background:linear-gradient(135deg,#25D366,#128C7E);
+        color:white; border:none; border-radius:20px;
+        padding:7px 14px; font-size:13px; font-weight:600;
+        cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px;
+        font-family:'Noto Sans Devanagari',sans-serif;
+        box-shadow:0 2px 8px rgba(37,211,102,0.3);
+      ">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="white"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
+        WhatsApp
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== MODALS ===== -->
+
+<!-- WhatsApp Message Modal -->
+<div class="modal-overlay" id="whatsappModal">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title" style="display:flex;align-items:center;gap:10px;">
+      <span style="background:#25D366;border-radius:50%;width:36px;height:36px;display:flex;align-items:center;justify-content:center;">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="white"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
+      </span>
+      WhatsApp संदेश
+    </div>
+    <div style="background:#e8f5e9;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:12px;color:#1a6b3c;">
+      📱 To: <span id="waPhone" style="font-weight:600;"></span>
+    </div>
+    <div class="field">
+      <label>संदेश टेम्पलेट चुनें</label>
+      <div style="display:flex;flex-direction:column;gap:8px;" id="waTemplates"></div>
+    </div>
+    <div class="field" style="margin-top:10px;">
+      <label>संदेश (edit करें)</label>
+      <textarea id="waMessage" rows="6" style="font-size:13px;line-height:1.6;"></textarea>
+    </div>
+    <button onclick="sendWA()" style="
+      width:100%; background:linear-gradient(135deg,#25D366,#128C7E);
+      color:white; border:none; border-radius:12px;
+      padding:14px; font-size:15px; font-weight:600;
+      cursor:pointer; margin-top:4px;
+      font-family:'Noto Sans Devanagari',sans-serif;
+      display:flex; align-items:center; justify-content:center; gap:8px;
+      box-shadow:0 4px 16px rgba(37,211,102,0.3);
+    ">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="white"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
+      WhatsApp भेजें
+    </button>
+    <button class="btn-cancel" onclick="closeModal('whatsappModal')">रद्द करें</button>
+  </div>
+</div>
+
+<!-- Case Modal -->
+<div class="modal-overlay" id="caseModal">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">📁 नया केस जोड़ें</div>
+    <div class="field">
+      <label>केस नंबर</label>
+      <input type="text" id="caseNum" placeholder="जैसे: 1234/2024">
+    </div>
+    <div class="field">
+      <label>वादी का नाम</label>
+      <input type="text" id="casePlaintiff" placeholder="वादी / अपीलकर्ता">
+    </div>
+    <div class="field">
+      <label>प्रतिवादी का नाम</label>
+      <input type="text" id="caseDefendant" placeholder="प्रतिवादी / परिवाद">
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label>न्यायालय</label>
+        <select id="caseCourt">
+          <option>जिला न्यायालय</option>
+          <option>उच्च न्यायालय</option>
+          <option>सर्वोच्च न्यायालय</option>
+          <option>परिवार न्यायालय</option>
+          <option>श्रम न्यायालय</option>
+          <option>उपभोक्ता फोरम</option>
+          <option>लोक अदालत</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>केस प्रकार</label>
+        <select id="caseType">
+          <option>दीवानी</option>
+          <option>फौजदारी</option>
+          <option>रिट याचिका</option>
+          <option>अपील</option>
+          <option>तलाक</option>
+          <option>भूमि विवाद</option>
+          <option>चेक बाउंस</option>
+          <option>अन्य</option>
+        </select>
+      </div>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label>कोर्ट नंबर</label>
+        <input type="text" id="caseCourtNum" placeholder="जैसे: Court No. 5">
+      </div>
+      <div class="field">
+        <label>न्यायाधीश का नाम</label>
+        <input type="text" id="caseJudge" placeholder="माननीय न्यायाधीश">
+      </div>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label>अगली पेशी</label>
+        <input type="date" id="caseNextDate">
+      </div>
+      <div class="field">
+        <label>पेशी का उद्देश्य</label>
+        <input type="text" id="casePurpose" placeholder="जैसे: बहस, साक्ष्य">
+      </div>
+    </div>
+    <div class="field">
+      <label>मुवक्किल फोन</label>
+      <input type="tel" id="caseClientPhone" placeholder="मुवक्किल का नंबर">
+    </div>
+    <div class="field">
+      <label>नोट्स</label>
+      <textarea id="caseNotes" placeholder="केस से संबंधित महत्वपूर्ण नोट्स..."></textarea>
+    </div>
+
+    <div class="field">
+      <label>लागू धाराएं</label>
+      <div style="position:relative;">
+        <input type="text" id="dharaSearch" placeholder="🔍 धारा नंबर या नाम खोजें... जैसे: 302, धोखाधड़ी" oninput="searchDhara(this.value)" autocomplete="off">
+        <div id="dharaDropdown" style="display:none;position:absolute;top:100%;left:0;right:0;background:white;border:1.5px solid var(--gold);border-radius:0 0 10px 10px;max-height:200px;overflow-y:auto;z-index:300;box-shadow:0 4px 16px rgba(0,0,0,0.15);"></div>
+      </div>
+      <div id="selectedDharas" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;"></div>
+    </div>
+
+    <button class="btn-primary" onclick="saveCase()">केस सहेजें</button>
+    <button class="btn-cancel" onclick="closeModal('caseModal')">रद्द करें</button>
+  </div>
+</div>
+
+<!-- Diary Modal -->
+<div class="modal-overlay" id="diaryModal">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">📝 डायरी एंट्री</div>
+    <div class="field">
+      <label>शीर्षक</label>
+      <input type="text" id="diaryTitle" placeholder="एंट्री का शीर्षक">
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label>दिनांक</label>
+        <input type="date" id="diaryDate">
+      </div>
+      <div class="field">
+        <label>प्रकार</label>
+        <select id="diaryType">
+          <option>कोर्ट नोट्स</option>
+          <option>क्लाइंट मीटिंग</option>
+          <option>कानूनी शोध</option>
+          <option>महत्वपूर्ण नोट</option>
+          <option>सुनवाई टिप्पणी</option>
+          <option>अन्य</option>
+        </select>
+      </div>
+    </div>
+    <div class="field">
+      <label>केस नंबर (वैकल्पिक)</label>
+      <input type="text" id="diaryCase" placeholder="संबंधित केस नंबर">
+    </div>
+    <div class="field">
+      <label>विवरण</label>
+      <textarea id="diaryContent" rows="4" placeholder="यहाँ अपने नोट्स लिखें..."></textarea>
+    </div>
+    <div class="field">
+      <label>टैग</label>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;" id="tagSelector">
+        <label style="display:flex;align-items:center;gap:4px;font-size:12px;cursor:pointer;">
+          <input type="checkbox" value="urgent"> 🔴 अत्यावश्यक
+        </label>
+        <label style="display:flex;align-items:center;gap:4px;font-size:12px;cursor:pointer;">
+          <input type="checkbox" value="court"> 🏛️ कोर्ट
+        </label>
+        <label style="display:flex;align-items:center;gap:4px;font-size:12px;cursor:pointer;">
+          <input type="checkbox" value="client"> 👤 मुवक्किल
+        </label>
+        <label style="display:flex;align-items:center;gap:4px;font-size:12px;cursor:pointer;">
+          <input type="checkbox" value="fee"> 💰 फीस
+        </label>
+      </div>
+    </div>
+    <button class="btn-primary" onclick="saveDiary()">सहेजें</button>
+    <button class="btn-cancel" onclick="closeModal('diaryModal')">रद्द करें</button>
+  </div>
+</div>
+
+<!-- Fee Modal -->
+<div class="modal-overlay" id="feeModal">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">💰 फीस रिकॉर्ड करें</div>
+    <div class="field">
+      <label>मुवक्किल का नाम</label>
+      <input type="text" id="feeClient" placeholder="मुवक्किल का नाम">
+    </div>
+    <div class="field">
+      <label>केस नंबर</label>
+      <input type="text" id="feeCaseNum" placeholder="संबंधित केस">
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label>कुल फीस (₹)</label>
+        <input type="number" id="feeTotal" placeholder="0">
+      </div>
+      <div class="field">
+        <label>प्राप्त फीस (₹)</label>
+        <input type="number" id="feeReceived" placeholder="0">
+      </div>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label>दिनांक</label>
+        <input type="date" id="feeDate">
+      </div>
+      <div class="field">
+        <label>भुगतान विधि</label>
+        <select id="feeMethod">
+          <option>नकद</option>
+          <option>UPI</option>
+          <option>बैंक ट्रांसफर</option>
+          <option>चेक</option>
+        </select>
+      </div>
+    </div>
+    <div class="field">
+      <label>नोट</label>
+      <input type="text" id="feeNote" placeholder="भुगतान विवरण...">
+    </div>
+    <button class="btn-primary" onclick="saveFee()">सहेजें</button>
+    <button class="btn-cancel" onclick="closeModal('feeModal')">रद्द करें</button>
+  </div>
+</div>
+
+<!-- Hearing Add Modal -->
+<div class="modal-overlay" id="hearingModal">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">📅 पेशी जोड़ें</div>
+    <div class="field-row">
+      <div class="field">
+        <label>दिनांक</label>
+        <input type="date" id="hearingDate">
+      </div>
+      <div class="field">
+        <label>समय</label>
+        <input type="time" id="hearingTime" value="10:30">
+      </div>
+    </div>
+    <div class="field">
+      <label>उद्देश्य</label>
+      <input type="text" id="hearingPurpose" placeholder="जैसे: बहस, गवाही, आदेश">
+    </div>
+    <div class="field">
+      <label>नोट्स</label>
+      <textarea id="hearingNote" rows="2" placeholder="पेशी से संबंधित नोट्स..."></textarea>
+    </div>
+    <button class="btn-primary" onclick="saveHearing()">सहेजें</button>
+    <button class="btn-cancel" onclick="closeModal('hearingModal')">रद्द करें</button>
+  </div>
+</div>
+
+<script>
+// ===== DATA STORE =====
+let store = {
+  cases: [],
+  diary: [],
+  fees: [],
+};
+
+// Try to load from localStorage
+try {
+  const saved = localStorage.getItem('legalDiaryData');
+  if (saved) store = JSON.parse(saved);
+} catch(e) {}
+
+function saveStore() {
+  try { localStorage.setItem('legalDiaryData', JSON.stringify(store)); } catch(e) {}
+}
+
+// ===== HELPERS =====
+const today = new Date();
+function fmtDate(d) {
+  if (!d) return '—';
+  const dt = new Date(d);
+  return dt.toLocaleDateString('hi-IN', { day:'2-digit', month:'short', year:'numeric' });
+}
+function todayStr() {
+  return today.toISOString().split('T')[0];
+}
+function genId() { return Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
+
+// Update topbar date
+document.getElementById('topbarDate').innerHTML =
+  today.toLocaleDateString('hi-IN', { weekday:'short', day:'numeric', month:'short' }) +
+  '<br>' + today.getFullYear();
+
+// ===== TAB SWITCHING =====
+let currentTab = 'dashboard';
+function switchTab(tab) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('view-' + tab).classList.add('active');
+  const idx = ['dashboard','cases','diary','calendar','fees','backup','settings'].indexOf(tab);
+  if (idx >= 0) document.querySelectorAll('.tab')[idx].classList.add('active');
+  currentTab = tab;
+  renderAll();
+}
+
+// ===== MODAL CONTROLS =====
+function openModal(id) {
+  // Set today's date defaults
+  const today = todayStr();
+  if (id === 'diaryModal') document.getElementById('diaryDate').value = today;
+  if (id === 'feeModal') document.getElementById('feeDate').value = today;
+  if (id === 'caseModal') document.getElementById('caseNextDate').value = today;
+  if (id === 'hearingModal') document.getElementById('hearingDate').value = today;
+  document.getElementById(id).classList.add('open');
+}
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+}
+// Close on overlay click
+document.querySelectorAll('.modal-overlay').forEach(el => {
+  el.addEventListener('click', function(e) {
+    if (e.target === el) closeModal(el.id);
+  });
+});
+
+// ===== SAVE FUNCTIONS =====
+function saveCase() {
+  const num = document.getElementById('caseNum').value.trim();
+  const plaintiff = document.getElementById('casePlaintiff').value.trim();
+  const defendant = document.getElementById('caseDefendant').value.trim();
+  if (!num || !plaintiff) { alert('केस नंबर और वादी का नाम आवश्यक है।'); return; }
+  const data = { num, plaintiff, defendant,
+    court: document.getElementById('caseCourt').value,
+    courtNum: document.getElementById('caseCourtNum').value,
+    judge: document.getElementById('caseJudge').value,
+    type: document.getElementById('caseType').value,
+    nextDate: document.getElementById('caseNextDate').value,
+    purpose: document.getElementById('casePurpose').value,
+    clientPhone: document.getElementById('caseClientPhone').value,
+    notes: document.getElementById('caseNotes').value,
+    dharas: window._selectedDharas || [],
+  };
+  if (editingCaseId) {
+    const idx = store.cases.findIndex(x => x.id === editingCaseId);
+    if (idx !== -1) store.cases[idx] = { ...store.cases[idx], ...data };
+    editingCaseId = null;
+    document.querySelector('#caseModal .modal-title').textContent = '📁 नया केस जोड़ें';
+    document.querySelector('#caseModal .btn-primary').textContent = 'केस सहेजें';
+  } else {
+    const c = { id: genId(), ...data, status: 'active', hearings: [], createdAt: new Date().toISOString() };
+    if (c.nextDate) c.hearings.push({ date: c.nextDate, time: '10:30', purpose: c.purpose || 'पेशी', note: '', id: genId() });
+    store.cases.unshift(c);
+  }
+  saveStore();
+  closeModal('caseModal');
+  clearForm(['caseNum','casePlaintiff','caseDefendant','casePurpose','caseClientPhone','caseNotes','caseCourtNum','caseJudge']);
+  window._selectedDharas = [];
+  document.getElementById('selectedDharas').innerHTML = '';
+  document.getElementById('dharaSearch').value = '';
+  renderAll();
+}
+
+function saveDiary() {
+  const title = document.getElementById('diaryTitle').value.trim();
+  const diaryContent = document.getElementById('diaryContent').value.trim();
+  if (!title) { alert('शीर्षक आवश्यक है।'); return; }
+  const tags = [...document.querySelectorAll('#tagSelector input:checked')].map(i => i.value);
+  if (editingDiaryId) {
+    const idx = store.diary.findIndex(x => x.id === editingDiaryId);
+    if (idx !== -1) store.diary[idx] = { ...store.diary[idx], title, content: diaryContent, date: document.getElementById('diaryDate').value, type: document.getElementById('diaryType').value, caseRef: document.getElementById('diaryCase').value, tags };
+    editingDiaryId = null;
+    document.querySelector('#diaryModal .modal-title').textContent = '📝 डायरी एंट्री';
+    document.querySelector('#diaryModal .btn-primary').textContent = 'सहेजें';
+    saveStore(); closeModal('diaryModal'); clearForm(['diaryTitle','diaryContent','diaryCase']); document.querySelectorAll('#tagSelector input').forEach(i => i.checked = false); renderAll(); return;
+  }
+  const entry = {
+    id: genId(),
+    title, content: diaryContent,
+    date: document.getElementById('diaryDate').value,
+    type: document.getElementById('diaryType').value,
+    caseRef: document.getElementById('diaryCase').value,
+    tags,
+    createdAt: new Date().toISOString(),
+  };
+  store.diary.unshift(entry);
+  saveStore();
+  closeModal('diaryModal');
+  clearForm(['diaryTitle','diaryContent','diaryCase']);
+  document.querySelectorAll('#tagSelector input').forEach(i => i.checked = false);
+  renderAll();
+}
+
+function saveFee() {
+  const client = document.getElementById('feeClient').value.trim();
+  const total = parseFloat(document.getElementById('feeTotal').value) || 0;
+  const received = parseFloat(document.getElementById('feeReceived').value) || 0;
+  if (!client) { alert('मुवक्किल का नाम आवश्यक है।'); return; }
+  if (editingFeeId) {
+    const idx = store.fees.findIndex(x => x.id === editingFeeId);
+    if (idx !== -1) store.fees[idx] = { ...store.fees[idx], client, caseNum: document.getElementById('feeCaseNum').value, total, received, pending: total-received, date: document.getElementById('feeDate').value, method: document.getElementById('feeMethod').value, note: document.getElementById('feeNote').value };
+    editingFeeId = null;
+    document.querySelector('#feeModal .modal-title').textContent = '💰 फीस रिकॉर्ड करें';
+    document.querySelector('#feeModal .btn-primary').textContent = 'सहेजें';
+    saveStore(); closeModal('feeModal'); clearForm(['feeClient','feeCaseNum','feeTotal','feeReceived','feeNote']); renderAll(); return;
+  }
+  const fee = {
+    id: genId(),
+    client,
+    caseNum: document.getElementById('feeCaseNum').value,
+    total, received,
+    pending: total - received,
+    date: document.getElementById('feeDate').value,
+    method: document.getElementById('feeMethod').value,
+    note: document.getElementById('feeNote').value,
+    createdAt: new Date().toISOString(),
+  };
+  store.fees.unshift(fee);
+  saveStore();
+  closeModal('feeModal');
+  clearForm(['feeClient','feeCaseNum','feeTotal','feeReceived','feeNote']);
+  renderAll();
+}
+
+let currentDetailCaseId = null;
+function addHearingToCase() {
+  openModal('hearingModal');
+}
+function saveHearing() {
+  if (!currentDetailCaseId) return;
+  const c = store.cases.find(x => x.id === currentDetailCaseId);
+  if (!c) return;
+  const h = {
+    id: genId(),
+    date: document.getElementById('hearingDate').value,
+    time: document.getElementById('hearingTime').value,
+    purpose: document.getElementById('hearingPurpose').value,
+    note: document.getElementById('hearingNote').value,
+  };
+  c.hearings = c.hearings || [];
+  c.hearings.push(h);
+  // Update next date
+  c.nextDate = h.date;
+  c.purpose = h.purpose;
+  saveStore();
+  closeModal('hearingModal');
+  clearForm(['hearingPurpose','hearingNote']);
+  openCaseDetail(currentDetailCaseId);
+  renderAll();
+}
+
+function clearForm(ids) {
+  ids.forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
+}
+
+// ===== RENDER FUNCTIONS =====
+function renderAll() {
+  updateStats();
+  if (currentTab === 'dashboard') renderDashboard();
+  if (currentTab === 'cases') renderCases();
+  if (currentTab === 'diary') renderDiary();
+  if (currentTab === 'calendar') renderCalendar();
+  if (currentTab === 'fees') renderFees();
+  if (currentTab === 'backup') renderBackupStats();
+  if (currentTab === 'settings') loadProfile();
+}
+
+function updateStats() {
+  document.getElementById('totalCases').textContent = store.cases.filter(c=>c.status!=='closed').length;
+  const todayHearings = store.cases.filter(c => c.nextDate === todayStr()).length;
+  document.getElementById('todayHearings').textContent = todayHearings;
+  const totalRec = store.fees.reduce((a,f) => a + (f.received||0), 0);
+  document.getElementById('totalFees').textContent = '₹' + formatNum(totalRec);
+}
+
+function formatNum(n) {
+  if (n >= 100000) return (n/100000).toFixed(1) + 'L';
+  if (n >= 1000) return (n/1000).toFixed(1) + 'k';
+  return n;
+}
+
+function renderDashboard() {
+  // Today's hearings
+  const todayList = store.cases.filter(c => c.nextDate === todayStr());
+  const tEl = document.getElementById('todayHearingsList');
+  if (todayList.length === 0) {
+    tEl.innerHTML = '<div style="color:rgba(255,255,255,0.5);font-size:13px;text-align:center;padding:10px 0;">आज कोई पेशी नहीं</div>';
+  } else {
+    tEl.innerHTML = todayList.map(c => `
+      <div class="hearing-item">
+        <div class="hearing-time">${c.hearings && c.hearings.length ? c.hearings[c.hearings.length-1].time || '10:30' : '10:30'}</div>
+        <div class="hearing-info">
+          <div class="hearing-case">${c.plaintiff} बनाम ${c.defendant || '—'}</div>
+          <div class="hearing-court">${c.court} • ${c.num}</div>
+        </div>
+        <div class="hearing-check ${c._todayDone ? 'done' : ''}" onclick="toggleHearingDone('${c.id}')">${c._todayDone ? '✓' : ''}</div>
+      </div>
+    `).join('');
+  }
+
+  // Recent cases
+  const rc = store.cases.slice(0, 3);
+  document.getElementById('recentCasesList').innerHTML = rc.length ? rc.map(caseCardHtml).join('') :
+    '<div class="empty-state"><div class="empty-icon">📂</div><p>कोई केस नहीं। नया केस जोड़ें।</p></div>';
+
+  // Recent diary
+  const rd = store.diary.slice(0, 2);
+  document.getElementById('recentDiaryList').innerHTML = rd.length ? rd.map(diaryEntryHtml).join('') :
+    '<div class="empty-state"><div class="empty-icon">📓</div><p>कोई डायरी एंट्री नहीं।</p></div>';
+}
+
+function toggleHearingDone(id) {
+  const c = store.cases.find(x => x.id === id);
+  if (c) { c._todayDone = !c._todayDone; saveStore(); renderDashboard(); updateStats(); }
+}
+
+function caseCardHtml(c) {
+  return `
+    <div class="case-card" onclick="openCaseDetail('${c.id}')">
+      <div class="case-card-header">
+        <div class="case-top">
+          <span class="case-number">${c.num}</span>
+          <span class="status-pill status-${c.status || 'active'}">${c.status === 'active' ? 'सक्रिय' : c.status === 'pending' ? 'लंबित' : 'बंद'}</span>
+        </div>
+        <div class="case-title">${c.plaintiff} बनाम ${c.defendant || '—'}</div>
+        <div class="case-meta">
+          <span>🏛️ ${c.court}${c.courtNum ? ' • ' + c.courtNum : ''}</span>
+          <span>📋 ${c.type}</span>
+          ${c.clientPhone ? `<span>📞 ${c.clientPhone}</span>` : ''}
+        </div>
+        ${c.dharas && c.dharas.length ? `<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;">${c.dharas.map(d=>`<span style="background:#e8f4ff;color:#1a3a6b;border:1px solid #b8d4f0;border-radius:6px;padding:2px 7px;font-size:11px;font-weight:600;">${d.code}</span>`).join('')}</div>` : ''}
+        <div style="display:flex;gap:6px;margin-top:8px;">
+          <button onclick="event.stopPropagation();editCase('${c.id}')" style="background:#fff3d0;color:#c8960c;border:1px solid #c8960c;border-radius:8px;padding:5px 12px;font-size:12px;cursor:pointer;font-family:sans-serif;font-weight:600;">✏️ Edit</button>
+          <button onclick="event.stopPropagation();deleteCase('${c.id}')" style="background:#fee2e2;color:#c0392b;border:1px solid #c0392b;border-radius:8px;padding:5px 12px;font-size:12px;cursor:pointer;font-family:sans-serif;font-weight:600;">🗑️ Delete</button>
+          <button onclick="event.stopPropagation();toggleCaseStatus('${c.id}')" style="background:#f0f0f0;color:#666;border:1px solid #ccc;border-radius:8px;padding:5px 12px;font-size:12px;cursor:pointer;font-family:sans-serif;">⚡ Status</button>
+        </div>
+      </div>
+      ${c.nextDate ? `
+      <div class="case-card-body">
+        <div class="case-next-date">
+          <div>
+            <div class="date-label">अगली पेशी</div>
+            <div class="date-purpose">${c.purpose || 'पेशी'}</div>
+          </div>
+          <div class="date-badge">${fmtDate(c.nextDate)}</div>
+        </div>
+        ${c.clientPhone ? `
+        <button onclick="event.stopPropagation(); sendWhatsApp('${c.id}')" style="
+          width:100%; margin-top:10px;
+          background:linear-gradient(135deg,#25D366,#128C7E);
+          color:white; border:none; border-radius:10px;
+          padding:10px; font-size:13px; font-weight:600;
+          cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px;
+          font-family:'Noto Sans Devanagari',sans-serif;
+        ">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="white"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
+          WhatsApp करें
+        </button>` : ''}
+      </div>` : ''}
+    </div>
+  `;
+}
+
+
+function renderCases(filter='') {
+  let list = store.cases;
+  if (filter) {
+    const q = filter.toLowerCase();
+    list = list.filter(c =>
+      c.num.toLowerCase().includes(q) ||
+      c.plaintiff.toLowerCase().includes(q) ||
+      (c.defendant||'').toLowerCase().includes(q) ||
+      c.court.toLowerCase().includes(q)
+    );
+  }
+  document.getElementById('casesList').innerHTML = list.length ?
+    list.map(caseCardHtml).join('') :
+    '<div class="empty-state"><div class="empty-icon">📂</div><p>कोई केस नहीं मिला।</p></div>';
+}
+
+function filterCases(v) { renderCases(v); }
+
+function diaryEntryHtml(e) {
+  const tagMap = { urgent:'tag-urgent', court:'tag-court', client:'tag-client', fee:'tag-fee' };
+  const tagLabel = { urgent:'अत्यावश्यक', court:'कोर्ट', client:'मुवक्किल', fee:'फीस' };
+  return `
+    <div class="diary-entry">
+      <div class="diary-entry-date">${fmtDate(e.date)} • ${e.type}</div>
+      <div class="diary-entry-title">${e.title}</div>
+      <div class="diary-entry-preview">${(e.content||'').slice(0,100)}${e.content && e.content.length > 100 ? '...' : ''}</div>
+      ${e.tags && e.tags.length ? `<div class="diary-entry-tags">${e.tags.map(t=>`<span class="tag ${tagMap[t]||''}">${tagLabel[t]||t}</span>`).join('')}</div>` : ''}
+      ${e.caseRef ? `<div style="font-size:11px;color:var(--muted);margin-top:5px;">केस: ${e.caseRef}</div>` : ''}
+    </div>
+  `;
+}
+
+function renderDiary() {
+  document.getElementById('diaryList').innerHTML = store.diary.length ?
+    store.diary.map(diaryEntryHtml).join('') :
+    '<div class="empty-state"><div class="empty-icon">📓</div><p>कोई डायरी एंट्री नहीं।<br>नई एंट्री जोड़ें।</p></div>';
+}
+
+function renderCalendar() {
+  // Build 14-day strip
+  const strip = document.getElementById('calStrip');
+  const days = ['रवि','सोम','मंगल','बुध','गुरु','शुक्र','शनि'];
+  let html = '';
+  for (let i = -2; i <= 11; i++) {
+    const d = new Date(today);
+    d.setDate(today.getDate() + i);
+    const ds = d.toISOString().split('T')[0];
+    const isToday = ds === todayStr();
+    const hasHearing = store.cases.some(c => c.nextDate === ds);
+    html += `
+      <div class="cal-day ${isToday?'today':''} ${hasHearing?'has-hearing':''}" onclick="showCalDay('${ds}')">
+        <span class="cal-day-name">${days[d.getDay()]}</span>
+        <span class="cal-day-num">${d.getDate()}</span>
+        ${hasHearing ? '<div class="cal-dot"></div>' : '<div style="height:5px"></div>'}
+      </div>
+    `;
+  }
+  strip.innerHTML = html;
+  showCalDay(todayStr());
+}
+
+function showCalDay(ds) {
+  const events = store.cases.filter(c => c.nextDate === ds);
+  const el = document.getElementById('calEvents');
+  if (!events.length) {
+    el.innerHTML = `<div class="empty-state"><div class="empty-icon">📅</div><p>${fmtDate(ds)} को कोई पेशी नहीं</p></div>`;
+    return;
+  }
+  el.innerHTML = `<div style="font-size:12px;color:var(--muted);margin-bottom:10px;">${fmtDate(ds)} की पेशियाँ (${events.length})</div>` +
+    events.map(c => `
+      <div class="case-card" onclick="openCaseDetail('${c.id}')">
+        <div class="case-card-header">
+          <div class="case-top">
+            <span class="case-number">${c.num}</span>
+            <span class="status-pill status-active">पेशी</span>
+          </div>
+          <div class="case-title">${c.plaintiff} बनाम ${c.defendant||'—'}</div>
+          <div class="case-meta"><span>🏛️ ${c.court}</span><span>📋 ${c.purpose||'पेशी'}</span></div>
+        </div>
+      </div>
+    `).join('');
+}
+
+function renderFees() {
+  const totalRec = store.fees.reduce((a,f) => a + (f.received||0), 0);
+  const totalPen = store.fees.reduce((a,f) => a + (f.pending||0), 0);
+  document.getElementById('totalReceived').textContent = '₹' + totalRec.toLocaleString('hi-IN');
+  document.getElementById('totalPending').textContent = '₹' + totalPen.toLocaleString('hi-IN');
+
+  document.getElementById('feesList').innerHTML = store.fees.length ?
+    store.fees.map(f => `
+      <div class="fee-row">
+        <div class="fee-info">
+          <div class="fee-client">${f.client}</div>
+          <div class="fee-case">${f.caseNum ? 'केस: ' + f.caseNum + ' • ' : ''}${f.method} • ${fmtDate(f.date)}</div>
+          ${f.note ? `<div style="font-size:11px;color:var(--muted);margin-top:2px;">${f.note}</div>` : ''}
+        </div>
+        <div class="fee-amount">
+          <div class="fee-received">₹${(f.received||0).toLocaleString('hi-IN')}</div>
+          ${f.pending > 0 ? `<div style="font-size:11px;color:var(--red);">बकाया: ₹${f.pending.toLocaleString('hi-IN')}</div>` : `<div style="font-size:11px;color:var(--green);">पूर्ण भुगतान</div>`}
+        </div>
+      </div>
+      <div style="display:flex;gap:6px;margin-top:6px;">
+        <button onclick="editFee('${f.id}')" style="flex:1;background:#fff3d0;color:#c8960c;border:1px solid #c8960c;border-radius:8px;padding:6px;font-size:12px;cursor:pointer;">✏️ Edit</button>
+        <button onclick="deleteFee('${f.id}')" style="flex:1;background:#fee2e2;color:#c0392b;border:1px solid #c0392b;border-radius:8px;padding:6px;font-size:12px;cursor:pointer;">🗑️ Delete</button>
+      </div>
+    `).join('') :
+    '<div class="empty-state"><div class="empty-icon">💰</div><p>कोई फीस रिकॉर्ड नहीं।</p></div>';
+}
+
+// ===== CASE DETAIL =====
+function openCaseDetail(id) {
+  const c = store.cases.find(x => x.id === id);
+  if (!c) return;
+  currentDetailCaseId = id;
+
+  document.getElementById('detailCaseNum').textContent = c.num;
+  document.getElementById('detailTitle').textContent = `${c.plaintiff} बनाम ${c.defendant || '—'}`;
+  document.getElementById('detailStatus').innerHTML =
+    `<span class="status-pill status-${c.status||'active'}" style="display:inline-block;">${c.status==='active'?'सक्रिय':c.status==='pending'?'लंबित':'बंद'}</span>`;
+
+  document.getElementById('detailInfoGrid').innerHTML = `
+    <div class="info-item"><div class="info-item-label">न्यायालय</div><div class="info-item-val">🏛️ ${c.court}${c.courtNum ? '<br><span style="font-size:12px;color:var(--muted)">' + c.courtNum + '</span>' : ''}</div></div>
+    ${c.judge ? `<div class="info-item"><div class="info-item-label">न्यायाधीश</div><div class="info-item-val">👨‍⚖️ ${c.judge}</div></div>` : ''}
+    <div class="info-item"><div class="info-item-label">केस प्रकार</div><div class="info-item-val">📋 ${c.type}</div></div>
+    ${c.dharas && c.dharas.length ? `<div class="info-item" style="grid-column:span 2"><div class="info-item-label">लागू धाराएं</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;">${c.dharas.map(d=>`<span style="background:#e8f4ff;color:#1a3a6b;border:1px solid #b8d4f0;border-radius:8px;padding:4px 10px;font-size:12px;font-weight:600;" title="${d.name}">${d.code} - ${d.name}</span>`).join('')}</div></div>` : ''}
+    <div class="info-item"><div class="info-item-label">अगली पेशी</div><div class="info-item-val" style="color:var(--red)">📅 ${fmtDate(c.nextDate)}</div></div>
+    <div class="info-item"><div class="info-item-label">उद्देश्य</div><div class="info-item-val">${c.purpose || '—'}</div></div>
+    ${c.clientPhone ? `<div class="info-item"><div class="info-item-label">फोन</div><div class="info-item-val">📞 ${c.clientPhone}</div></div>` : ''}
+    ${c.notes ? `<div class="info-item" style="grid-column:span 2"><div class="info-item-label">नोट्स</div><div class="info-item-val" style="font-size:13px;">${c.notes}</div></div>` : ''}
+  `;
+
+  const hearings = c.hearings || [];
+  document.getElementById('detailTimeline').innerHTML = hearings.length ?
+    [...hearings].reverse().map((h, i) => `
+      <div class="timeline-item">
+        <div class="timeline-dot-col">
+          <div class="t-dot" style="${i===0?'background:var(--red)':''}"></div>
+          ${i < hearings.length-1 ? '<div class="t-line"></div>' : ''}
+        </div>
+        <div class="timeline-content">
+          <div class="t-date">${fmtDate(h.date)} ${h.time ? '• ' + h.time : ''}</div>
+          <div class="t-action">${h.purpose || 'पेशी'}</div>
+          ${h.note ? `<div class="t-note">${h.note}</div>` : ''}
+        </div>
+      </div>
+    `).join('') :
+    '<div style="color:var(--muted);font-size:13px;">कोई पेशी रिकॉर्ड नहीं।</div>';
+
+  document.getElementById('caseDetailView').classList.add('open');
+}
+
+function closeDetail() {
+  document.getElementById('caseDetailView').classList.remove('open');
+  currentDetailCaseId = null;
+}
+
+// ===== SAMPLE DATA =====
+function loadSample() {
+  if (store.cases.length > 0) return;
+  store.cases = [
+    {
+      id: genId(), num: '1247/2024', plaintiff: 'राम प्रसाद शर्मा', defendant: 'मुनीम खान',
+      court: 'जिला न्यायालय', type: 'दीवानी', nextDate: todayStr(),
+      purpose: 'बहस', clientPhone: '9876543210', notes: 'संपत्ति विवाद - जमीन का मामला', status: 'active',
+      hearings: [{ id: genId(), date: todayStr(), time: '10:30', purpose: 'बहस', note: 'दोनों पक्ष उपस्थित' }],
+      createdAt: new Date().toISOString(), _todayDone: false,
+    },
+    {
+      id: genId(), num: '892/2023', plaintiff: 'सुनीता देवी', defendant: 'स्टेट बैंक ऑफ़ इंडिया',
+      court: 'उच्च न्यायालय', type: 'रिट याचिका', nextDate: (() => { const d = new Date(); d.setDate(d.getDate()+3); return d.toISOString().split('T')[0]; })(),
+      purpose: 'नोटिस', clientPhone: '9012345678', notes: 'लोन माफी का मामला', status: 'active',
+      hearings: [{ id: genId(), date: (() => { const d = new Date(); d.setDate(d.getDate()-15); return d.toISOString().split('T')[0]; })(), time: '11:00', purpose: 'याचिका दाखिल', note: '' }],
+      createdAt: new Date().toISOString(),
+    },
+    {
+      id: genId(), num: '3301/2024', plaintiff: 'अजय कुमार', defendant: 'नगर पालिका',
+      court: 'जिला न्यायालय', type: 'भूमि विवाद', nextDate: (() => { const d = new Date(); d.setDate(d.getDate()+7); return d.toISOString().split('T')[0]; })(),
+      purpose: 'साक्ष्य', clientPhone: '8800112233', notes: 'मकान तोड़ने का विरोध', status: 'active',
+      hearings: [],
+      createdAt: new Date().toISOString(),
+    },
+  ];
+  store.diary = [
+    {
+      id: genId(), title: 'आज की बहस की तैयारी', type: 'कोर्ट नोट्स',
+      date: todayStr(), content: '1247/2024 केस में आज दोनों पक्षों की बहस होनी है। वादी के गवाह तैयार हैं। संपत्ति के दस्तावेज लाना न भूलें।',
+      tags: ['court', 'urgent'], caseRef: '1247/2024', createdAt: new Date().toISOString(),
+    },
+    {
+      id: genId(), title: 'सुनीता देवी से बैठक', type: 'क्लाइंट मीटिंग',
+      date: (() => { const d = new Date(); d.setDate(d.getDate()-2); return d.toISOString().split('T')[0]; })(),
+      content: 'बैंक के सभी दस्तावेज मिल गए हैं। अगली सुनवाई से पहले जवाब दाखिल करना होगा।',
+      tags: ['client', 'fee'], caseRef: '892/2023', createdAt: new Date().toISOString(),
+    },
+  ];
+  store.fees = [
+    { id: genId(), client: 'राम प्रसाद शर्मा', caseNum: '1247/2024', total: 50000, received: 25000, pending: 25000, date: todayStr(), method: 'नकद', note: 'पहली किस्त', createdAt: new Date().toISOString() },
+    { id: genId(), client: 'सुनीता देवी', caseNum: '892/2023', total: 35000, received: 35000, pending: 0, date: (() => { const d = new Date(); d.setDate(d.getDate()-5); return d.toISOString().split('T')[0]; })(), method: 'UPI', note: 'पूर्ण भुगतान', createdAt: new Date().toISOString() },
+  ];
+  saveStore();
+}
+
+loadSample();
+renderAll();
+
+
+
+
+// ===== PROFILE & SETTINGS =====
+
+function loadProfile() {
+  const p = store.profile || {};
+  document.getElementById('profName').value = p.name || '';
+  document.getElementById('profPhone').value = p.phone || '';
+  document.getElementById('profRegNum').value = p.regNum || '';
+  document.getElementById('profBar').value = p.bar || '';
+  document.getElementById('profAddress').value = p.address || '';
+  document.getElementById('profSignature').value = p.signature || '';
+  updateProfilePreview();
+  // Load reminder setting
+  const days = (store.profile && store.profile.reminderDays) || 1;
+  document.querySelectorAll('.rem-btn').forEach(b => {
+    const d = parseInt(b.dataset.days);
+    b.style.background = d === days ? '#fff3d0' : '#f5ede0';
+    b.style.borderColor = d === days ? '#c8960c' : 'var(--border)';
+    b.style.fontWeight = d === days ? '700' : '400';
+  });
+}
+
+function saveProfile() {
+  const p = {
+    name: document.getElementById('profName').value.trim(),
+    phone: document.getElementById('profPhone').value.trim(),
+    regNum: document.getElementById('profRegNum').value.trim(),
+    bar: document.getElementById('profBar').value.trim(),
+    address: document.getElementById('profAddress').value.trim(),
+    signature: document.getElementById('profSignature').value.trim(),
+    reminderDays: (store.profile && store.profile.reminderDays) || 1,
+  };
+  store.profile = p;
+  saveStore();
+  updateProfilePreview();
+  showToast('✅ प्रोफाइल सहेज ली गई!');
+}
+
+function updateProfilePreview() {
+  const p = store.profile || {};
+  const name = p.name || 'अधिवक्ता (नाम डालें)';
+  const phone = p.phone ? '📞 ' + p.phone : '';
+  const reg = p.regNum ? 'पंजीयन: ' + p.regNum : '';
+  const bar = p.bar || '';
+  const sig = p.signature || [name, phone, reg, bar].filter(Boolean).join('\n');
+  const preview = `आदरणीय [मुवक्किल] जी,\n\nआपकी अगली पेशी *[दिनांक]* को है।\n🏛️ [कोर्ट नंबर]\n\nकृपया समय पर उपस्थित हों।\n\n— ${sig}`;
+  const el = document.getElementById('profilePreview');
+  if (el) el.textContent = preview;
+}
+
+function setReminderDays(days) {
+  if (!store.profile) store.profile = {};
+  store.profile.reminderDays = days;
+  saveStore();
+  document.querySelectorAll('.rem-btn').forEach(b => {
+    const d = parseInt(b.dataset.days);
+    b.style.background = d === days ? '#fff3d0' : '#f5ede0';
+    b.style.borderColor = d === days ? '#c8960c' : 'var(--border)';
+    b.style.fontWeight = d === days ? '700' : '400';
+  });
+  showToast(`✅ ${days} दिन पहले reminder set हो गया!`);
+}
+
+function checkAndRemind() {
+  const days = (store.profile && store.profile.reminderDays) || 1;
+  const upcoming = [];
+  store.cases.forEach(c => {
+    if (!c.nextDate || c.status === 'closed') return;
+    const diff = Math.ceil((new Date(c.nextDate) - new Date(todayStr())) / (1000*60*60*24));
+    if (diff >= 0 && diff <= days) {
+      upcoming.push({ ...c, daysLeft: diff });
+    }
+  });
+  const el = document.getElementById('reminderList');
+  if (!upcoming.length) {
+    el.innerHTML = `<div style="text-align:center;padding:16px;color:var(--muted);font-size:13px;">अगले ${days} दिन में कोई पेशी नहीं 😊</div>`;
+    return;
+  }
+  el.innerHTML = upcoming.map(c => `
+    <div style="background:#fff8e8;border:1px solid var(--gold);border-radius:10px;padding:12px;margin-top:8px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <div>
+          <div style="font-weight:600;font-size:13px;">${c.plaintiff} बनाम ${c.defendant||'—'}</div>
+          <div style="font-size:11px;color:var(--muted);">${c.num} • ${c.court}${c.courtNum ? ' • ' + c.courtNum : ''}</div>
+        </div>
+        <div style="text-align:right;">
+          <div style="background:${c.daysLeft===0?'var(--red)':'var(--gold)'};color:${c.daysLeft===0?'white':'var(--deep)'};border-radius:8px;padding:4px 10px;font-size:12px;font-weight:700;">
+            ${c.daysLeft === 0 ? 'आज!' : c.daysLeft + ' दिन बाद'}
+          </div>
+          <div style="font-size:11px;color:var(--muted);margin-top:3px;">${fmtDate(c.nextDate)}</div>
+        </div>
+      </div>
+      ${c.clientPhone ? `
+      <button onclick="sendWhatsApp('${c.id}')" style="
+        width:100%;margin-top:8px;background:linear-gradient(135deg,#25D366,#128C7E);
+        color:white;border:none;border-radius:8px;padding:8px;font-size:12px;
+        font-weight:600;cursor:pointer;font-family:'Noto Sans Devanagari',sans-serif;
+      ">📱 WhatsApp Reminder भेजें</button>` : ''}
+    </div>
+  `).join('');
+}
+
+// Auto-check reminders on app start
+window.addEventListener('load', () => {
+  setTimeout(() => {
+    const days = (store.profile && store.profile.reminderDays) || 1;
+    const upcoming = store.cases.filter(c => {
+      if (!c.nextDate || c.status === 'closed') return false;
+      const diff = Math.ceil((new Date(c.nextDate) - new Date(todayStr())) / (1000*60*60*24));
+      return diff >= 0 && diff <= days;
+    });
+    if (upcoming.length > 0) {
+      showToast(`🔔 ${upcoming.length} पेशी जल्द आने वाली है!`);
+    }
+  }, 2000);
+});
+
+// ===== WHATSAPP FUNCTIONS =====
+
+let currentWACase = null;
+
+function sendWhatsApp(caseId) {
+  const c = store.cases.find(x => x.id === caseId);
+  if (!c) return;
+  if (!c.clientPhone) { showToast('❌ इस केस में फोन नंबर नहीं है!', true); return; }
+  currentWACase = c;
+  openWhatsAppModal(c);
+}
+
+function sendWhatsAppFromDetail() {
+  if (!currentDetailCaseId) return;
+  const c = store.cases.find(x => x.id === currentDetailCaseId);
+  if (!c) return;
+  if (!c.clientPhone) { showToast('❌ पहले केस में फोन नंबर जोड़ें!', true); return; }
+  currentWACase = c;
+  openWhatsAppModal(c);
+}
+
+function openWhatsAppModal(c) {
+  document.getElementById('waPhone').textContent = c.clientPhone;
+
+  const nextDate = c.nextDate ? fmtDate(c.nextDate) : 'जल्द';
+  const purpose = c.purpose || 'पेशी';
+  const court = c.court + (c.courtNum ? ', ' + c.courtNum : '');
+  const judge = c.judge ? '\n👨‍⚖️ न्यायाधीश: ' + c.judge : '';
+  const caseNum = c.num;
+  const clientName = c.plaintiff;
+  const profile = store.profile || {};
+  const lawyerName = profile.name || 'आपका अधिवक्ता';
+  const lawyerPhone = profile.phone ? '\n📞 ' + profile.phone : '';
+  const lawyerReg = profile.regNum ? '\nअधिवक्ता पंजीयन: ' + profile.regNum : '';
+  const customSig = profile.signature;
+  const signature = customSig ? `\n\n— ${customSig}` : `\n\n— ${lawyerName}${lawyerPhone}${lawyerReg}`;
+
+  const templates = [
+    {
+      label: '📅 पेशी की याद दिलाएं',
+      msg: `आदरणीय ${clientName} जी,
+
+आपके केस (${caseNum}) की अगली पेशी *${nextDate}* को *${court}* में है।
+
+पेशी का उद्देश्य: *${purpose}*
+
+कृपया समय पर उपस्थित हों।
+
+धन्यवाद
+— आपका अधिवक्ता`
+    },
+    {
+      label: '⚖️ औपचारिक सूचना',
+      msg: `प्रिय महोदय/महोदया,
+
+यह सूचित किया जाता है कि आपके वाद संख्या *${caseNum}* में *${court}* में दिनांक *${nextDate}* को पेशी नियत है।
+
+विषय: ${purpose}
+
+अतः आप निर्धारित तिथि को न्यायालय में उपस्थित होने का कष्ट करें।
+
+भवदीय
+अधिवक्ता`
+    },
+    {
+      label: '🔔 अनौपचारिक रिमाइंडर',
+      msg: `नमस्ते ${clientName} जी 🙏
+
+आपकी केस ${caseNum} की अगली तारीख *${nextDate}* है।
+🏛️ कोर्ट: ${court}
+📋 काम: ${purpose}
+
+समय पर आ जाइएगा। कोई सवाल हो तो call करें।`
+    },
+    {
+      label: '📋 दस्तावेज़ लाने की याद',
+      msg: `आदरणीय ${clientName} जी,
+
+*${nextDate}* की पेशी के लिए कृपया अपने सभी जरूरी दस्तावेज़ साथ लेकर आएं।
+
+केस: ${caseNum}
+कोर्ट: ${court}
+
+⚠️ दस्तावेज़ के बिना पेशी प्रभावित हो सकती है।
+
+— आपका अधिवक्ता`
+    },
+  ];
+
+  const tmplEl = document.getElementById('waTemplates');
+  tmplEl.innerHTML = templates.map((t, i) => `
+    <button onclick="selectTemplate(${i})" style="
+      text-align:left; background:#f5ede0; border:1.5px solid var(--border);
+      border-radius:10px; padding:10px 12px; font-size:13px; cursor:pointer;
+      font-family:'Noto Sans Devanagari',sans-serif; color:var(--ink);
+      transition:border-color 0.2s;
+    " id="tmpl_${i}">${t.label}</button>
+  `).join('');
+
+  // Store templates for selection
+  window._waTemplates = templates;
+
+  // Set default message
+  document.getElementById('waMessage').value = templates[0].msg;
+  document.getElementById('tmpl_0').style.borderColor = '#c8960c';
+  document.getElementById('tmpl_0').style.background = '#fff3d0';
+
+  openModal('whatsappModal');
+}
+
+function selectTemplate(idx) {
+  document.querySelectorAll('#waTemplates button').forEach((b,i) => {
+    b.style.borderColor = i === idx ? '#c8960c' : 'var(--border)';
+    b.style.background = i === idx ? '#fff3d0' : '#f5ede0';
+  });
+  document.getElementById('waMessage').value = window._waTemplates[idx].msg;
+}
+
+function sendWA() {
+  if (!currentWACase) return;
+  const phone = currentWACase.clientPhone.replace(/[^0-9]/g, '');
+  const fullPhone = phone.startsWith('91') ? phone : '91' + phone;
+  const message = document.getElementById('waMessage').value;
+  const encodedMsg = encodeURIComponent(message);
+  const waUrl = `https://wa.me/${fullPhone}?text=${encodedMsg}`;
+  window.open(waUrl, '_blank');
+  closeModal('whatsappModal');
+  showToast('✅ WhatsApp खुल रहा है!');
+}
+
+// ===== BACKUP FUNCTIONS =====
+
+function renderBackupStats() {
+  const el = document.getElementById('backupStats');
+  if (!el) return;
+  const totalFeeRec = store.fees.reduce((a,f) => a+(f.received||0), 0);
+  const totalFeePen = store.fees.reduce((a,f) => a+(f.pending||0), 0);
+  el.innerHTML = `
+    <div style="background:rgba(255,255,255,0.08);border-radius:10px;padding:12px;text-align:center;">
+      <div style="font-size:24px;font-weight:700;color:#f0d060;">${store.cases.length}</div>
+      <div style="font-size:11px;opacity:0.7;margin-top:2px;">कुल केस</div>
+    </div>
+    <div style="background:rgba(255,255,255,0.08);border-radius:10px;padding:12px;text-align:center;">
+      <div style="font-size:24px;font-weight:700;color:#f0d060;">${store.diary.length}</div>
+      <div style="font-size:11px;opacity:0.7;margin-top:2px;">डायरी एंट्री</div>
+    </div>
+    <div style="background:rgba(255,255,255,0.08);border-radius:10px;padding:12px;text-align:center;">
+      <div style="font-size:18px;font-weight:700;color:#4ade80;">₹${totalFeeRec.toLocaleString('hi-IN')}</div>
+      <div style="font-size:11px;opacity:0.7;margin-top:2px;">फीस प्राप्त</div>
+    </div>
+    <div style="background:rgba(255,255,255,0.08);border-radius:10px;padding:12px;text-align:center;">
+      <div style="font-size:18px;font-weight:700;color:#f87171;">₹${totalFeePen.toLocaleString('hi-IN')}</div>
+      <div style="font-size:11px;opacity:0.7;margin-top:2px;">बकाया फीस</div>
+    </div>
+  `;
+}
+
+function exportJSON() {
+  const data = JSON.stringify(store, null, 2);
+  const blob = new Blob([data], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const date = new Date().toISOString().split('T')[0];
+  a.href = url;
+  a.download = `legal-diary-backup-${date}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('✅ JSON Backup download हो रहा है!');
+}
+
+function exportCSV() {
+  let csv = '\uFEFF'; // BOM for Hindi support in Excel
+  csv += 'केस नंबर,वादी,प्रतिवादी,न्यायालय,प्रकार,अगली पेशी,उद्देश्य,स्थिति,फोन,नोट्स\n';
+  store.cases.forEach(c => {
+    const row = [
+      c.num, c.plaintiff, c.defendant||'', c.court, c.type,
+      c.nextDate ? fmtDate(c.nextDate) : '',
+      c.purpose||'', c.status==='active'?'सक्रिय':c.status==='pending'?'लंबित':'बंद',
+      c.clientPhone||'', (c.notes||'').replace(/,/g,' ')
+    ];
+    csv += row.map(v => `"${v}"`).join(',') + '\n';
+  });
+  
+  // Add fees sheet
+  csv += '\n\nफीस रिकॉर्ड\n';
+  csv += 'मुवक्किल,केस नंबर,कुल फीस,प्राप्त,बकाया,दिनांक,भुगतान विधि\n';
+  store.fees.forEach(f => {
+    csv += `"${f.client}","${f.caseNum||''}","₹${f.total}","₹${f.received}","₹${f.pending}","${fmtDate(f.date)}","${f.method}"\n`;
+  });
+
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const date = new Date().toISOString().split('T')[0];
+  a.href = url;
+  a.download = `legal-diary-cases-${date}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('✅ Excel/CSV download हो रहा है!');
+}
+
+function exportPDF() {
+  const date = new Date().toLocaleDateString('hi-IN', {day:'2-digit',month:'long',year:'numeric'});
+  const totalRec = store.fees.reduce((a,f)=>a+(f.received||0),0);
+  const totalPen = store.fees.reduce((a,f)=>a+(f.pending||0),0);
+  
+  let casesHTML = store.cases.map((c,i) => `
+    <tr style="background:${i%2===0?'#fff9f0':'white'}">
+      <td style="padding:8px;border:1px solid #e8d9c0;font-size:12px;">${c.num}</td>
+      <td style="padding:8px;border:1px solid #e8d9c0;font-size:12px;">${c.plaintiff}</td>
+      <td style="padding:8px;border:1px solid #e8d9c0;font-size:12px;">${c.defendant||'—'}</td>
+      <td style="padding:8px;border:1px solid #e8d9c0;font-size:12px;">${c.court}</td>
+      <td style="padding:8px;border:1px solid #e8d9c0;font-size:12px;">${c.nextDate ? fmtDate(c.nextDate) : '—'}</td>
+      <td style="padding:8px;border:1px solid #e8d9c0;font-size:12px;color:${c.status==='active'?'#1a6b3c':'#666'}">${c.status==='active'?'सक्रिय':'लंबित'}</td>
+    </tr>
+  `).join('');
+
+  let feesHTML = store.fees.map((f,i) => `
+    <tr style="background:${i%2===0?'#fff9f0':'white'}">
+      <td style="padding:8px;border:1px solid #e8d9c0;font-size:12px;">${f.client}</td>
+      <td style="padding:8px;border:1px solid #e8d9c0;font-size:12px;">${f.caseNum||'—'}</td>
+      <td style="padding:8px;border:1px solid #e8d9c0;font-size:12px;">₹${(f.total||0).toLocaleString('hi-IN')}</td>
+      <td style="padding:8px;border:1px solid #e8d9c0;font-size:12px;color:#1a6b3c;">₹${(f.received||0).toLocaleString('hi-IN')}</td>
+      <td style="padding:8px;border:1px solid #e8d9c0;font-size:12px;color:${f.pending>0?'#c0392b':'#1a6b3c'};">₹${(f.pending||0).toLocaleString('hi-IN')}</td>
+      <td style="padding:8px;border:1px solid #e8d9c0;font-size:12px;">${fmtDate(f.date)}</td>
+    </tr>
+  `).join('');
+
+  const pdfHTML = `<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700&display=swap');
+  body { font-family: 'Noto Sans Devanagari', sans-serif; margin: 20px; color: #1a1208; background: white; }
+  h1 { color: #2c1810; border-bottom: 3px solid #c8960c; padding-bottom: 10px; }
+  h2 { color: #2c1810; margin-top: 24px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+  th { background: #2c1810; color: #f0d060; padding: 10px 8px; text-align: left; font-size: 12px; }
+  .summary { display: flex; gap: 16px; margin: 16px 0; }
+  .sum-box { background: #faf6ef; border: 1px solid #e8d9c0; border-radius: 8px; padding: 12px 20px; text-align: center; }
+  .sum-num { font-size: 24px; font-weight: 700; color: #2c1810; }
+  .sum-label { font-size: 11px; color: #8a7560; }
+  @media print { body { margin: 0; } }
+</style>
+</head>
+<body>
+<h1>⚖️ Legal Diary — केस रिपोर्ट</h1>
+<p style="color:#8a7560">दिनांक: ${date} | कुल केस: ${store.cases.length} | कुल फीस प्राप्त: ₹${totalRec.toLocaleString('hi-IN')}</p>
+
+<div class="summary">
+  <div class="sum-box"><div class="sum-num">${store.cases.length}</div><div class="sum-label">कुल केस</div></div>
+  <div class="sum-box"><div class="sum-num" style="color:#1a6b3c">₹${totalRec.toLocaleString('hi-IN')}</div><div class="sum-label">फीस प्राप्त</div></div>
+  <div class="sum-box"><div class="sum-num" style="color:#c0392b">₹${totalPen.toLocaleString('hi-IN')}</div><div class="sum-label">बकाया</div></div>
+</div>
+
+<h2>📁 केस सूची</h2>
+<table>
+  <tr><th>केस नंबर</th><th>वादी</th><th>प्रतिवादी</th><th>न्यायालय</th><th>अगली पेशी</th><th>स्थिति</th></tr>
+  ${casesHTML || '<tr><td colspan="6" style="text-align:center;padding:20px;color:#8a7560">कोई केस नहीं</td></tr>'}
+</table>
+
+<h2>💰 फीस रिकॉर्ड</h2>
+<table>
+  <tr><th>मुवक्किल</th><th>केस</th><th>कुल फीस</th><th>प्राप्त</th><th>बकाया</th><th>दिनांक</th></tr>
+  ${feesHTML || '<tr><td colspan="6" style="text-align:center;padding:20px;color:#8a7560">कोई फीस नहीं</td></tr>'}
+</table>
+
+<p style="margin-top:30px;color:#8a7560;font-size:11px;text-align:center;">Legal Diary — वकील डायरी | Generated on ${date}</p>
+</body></html>`;
+
+  const blob = new Blob([pdfHTML], { type: 'text/html' });
+  const url = URL.createObjectURL(blob);
+  const win = window.open(url, '_blank');
+  if (win) {
+    win.onload = () => {
+      setTimeout(() => { win.print(); }, 500);
+    };
+  }
+  showToast('✅ PDF/Print window खुल रहा है!');
+}
+
+function importJSON(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const data = JSON.parse(e.target.result);
+      if (!data.cases || !data.diary || !data.fees) {
+        showToast('❌ Invalid backup file!', true);
+        return;
+      }
+      if (confirm(`बैकअप में ${data.cases.length} केस और ${data.diary.length} डायरी एंट्री मिली।\nक्या restore करें? मौजूदा data replace हो जाएगा।`)) {
+        store = data;
+        saveStore();
+        renderAll();
+        showToast('✅ Data restore हो गया!');
+      }
+    } catch(err) {
+      showToast('❌ File पढ़ने में error!', true);
+    }
+  };
+  reader.readAsText(file);
+}
+
+function showToast(msg, isError=false) {
+  const t = document.createElement('div');
+  t.style.cssText = `position:fixed;top:80px;left:50%;transform:translateX(-50%);background:${isError?'#c0392b':'#1a6b3c'};color:white;padding:12px 20px;border-radius:10px;font-size:14px;z-index:9999;white-space:nowrap;box-shadow:0 4px 16px rgba(0,0,0,0.3);font-family:'Noto Sans Devanagari',sans-serif;`;
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 3000);
+}
+
+
+
+// ===== DHARA (SECTIONS) DATABASE =====
+const DHARA_DB = [
+  // IPC / BNS (Bharatiya Nyaya Sanhita 2023)
+  {code:'BNS 103', name:'हत्या (Murder)', act:'BNS/IPC'},
+  {code:'IPC 302', name:'हत्या (Murder)', act:'IPC'},
+  {code:'BNS 109', name:'हत्या का प्रयास', act:'BNS/IPC'},
+  {code:'IPC 307', name:'हत्या का प्रयास', act:'IPC'},
+  {code:'BNS 115', name:'स्वेच्छया उपहति', act:'BNS/IPC'},
+  {code:'IPC 323', name:'स्वेच्छया उपहति', act:'IPC'},
+  {code:'BNS 117', name:'गंभीर उपहति', act:'BNS/IPC'},
+  {code:'IPC 325', name:'गंभीर उपहति', act:'IPC'},
+  {code:'BNS 296', name:'चोरी (Theft)', act:'BNS/IPC'},
+  {code:'IPC 379', name:'चोरी (Theft)', act:'IPC'},
+  {code:'BNS 308', name:'जबरी वसूली (Extortion)', act:'BNS/IPC'},
+  {code:'IPC 383', name:'जबरी वसूली (Extortion)', act:'IPC'},
+  {code:'BNS 316', name:'ठगी/धोखाधड़ी (Cheating)', act:'BNS/IPC'},
+  {code:'IPC 420', name:'ठगी/धोखाधड़ी (Cheating)', act:'IPC'},
+  {code:'BNS 318', name:'जालसाजी (Forgery)', act:'BNS/IPC'},
+  {code:'IPC 465', name:'जालसाजी (Forgery)', act:'IPC'},
+  {code:'BNS 351', name:'आपराधिक धमकी', act:'BNS/IPC'},
+  {code:'IPC 506', name:'आपराधिक धमकी', act:'IPC'},
+  {code:'BNS 85', name:'पत्नी से क्रूरता', act:'BNS/IPC'},
+  {code:'IPC 498A', name:'पत्नी से क्रूरता', act:'IPC'},
+  {code:'BNS 64', name:'बलात्कार (Rape)', act:'BNS/IPC'},
+  {code:'IPC 376', name:'बलात्कार (Rape)', act:'IPC'},
+  {code:'BNS 303', name:'लूट (Robbery)', act:'BNS/IPC'},
+  {code:'IPC 392', name:'लूट (Robbery)', act:'IPC'},
+  {code:'BNS 140', name:'अपहरण (Kidnapping)', act:'BNS/IPC'},
+  {code:'IPC 363', name:'अपहरण (Kidnapping)', act:'IPC'},
+  {code:'BNS 336', name:'आपराधिक न्यासभंग', act:'BNS/IPC'},
+  {code:'IPC 406', name:'आपराधिक न्यासभंग', act:'IPC'},
+  {code:'BNS 324', name:'मूल्यवान प्रतिभूति नष्ट', act:'BNS/IPC'},
+  {code:'IPC 409', name:'लोकसेवक द्वारा न्यासभंग', act:'IPC'},
+  {code:'BNS 229', name:'झूठी गवाही (Perjury)', act:'BNS/IPC'},
+  {code:'IPC 193', name:'झूठी गवाही (Perjury)', act:'IPC'},
+  {code:'BNS 238', name:'साक्ष्य नष्ट करना', act:'BNS/IPC'},
+  {code:'IPC 201', name:'साक्ष्य नष्ट करना', act:'IPC'},
+  {code:'BNS 126', name:'बेईज्जती (Assault)', act:'BNS/IPC'},
+  {code:'IPC 354', name:'महिला पर हमला', act:'IPC'},
+  {code:'BNS 77', name:'POCSO - बाल यौन उत्पीड़न', act:'BNS'},
+  {code:'IPC 304B', name:'दहेज मृत्यु', act:'IPC'},
+  {code:'BNS 80', name:'दहेज मृत्यु', act:'BNS/IPC'},
+  {code:'IPC 304', name:'गैर इरादतन हत्या', act:'IPC'},
+  {code:'BNS 105', name:'गैर इरादतन हत्या', act:'BNS/IPC'},
+
+  // CrPC / BNSS
+  {code:'BNSS 35', name:'गिरफ्तारी (Arrest)', act:'BNSS/CrPC'},
+  {code:'CrPC 41', name:'गिरफ्तारी (Arrest)', act:'CrPC'},
+  {code:'BNSS 187', name:'न्यायिक हिरासत', act:'BNSS/CrPC'},
+  {code:'CrPC 167', name:'न्यायिक हिरासत', act:'CrPC'},
+  {code:'BNSS 480', name:'जमानत (Bail)', act:'BNSS/CrPC'},
+  {code:'CrPC 436', name:'जमानत (Bail)', act:'CrPC'},
+  {code:'BNSS 483', name:'विवेकाधीन जमानत', act:'BNSS/CrPC'},
+  {code:'CrPC 437', name:'विवेकाधीन जमानत', act:'CrPC'},
+  {code:'BNSS 484', name:'सत्र न्यायालय जमानत', act:'BNSS/CrPC'},
+  {code:'CrPC 439', name:'उच्च न्यायालय जमानत', act:'CrPC'},
+  {code:'BNSS 528', name:'आपराधिक पुनरीक्षण', act:'BNSS/CrPC'},
+  {code:'CrPC 482', name:'HC अंतर्निहित शक्ति', act:'CrPC'},
+  {code:'BNSS 227', name:'आरोप विरचन', act:'BNSS/CrPC'},
+  {code:'CrPC 228', name:'आरोप विरचन', act:'CrPC'},
+  {code:'BNSS 250', name:'दोषसिद्धि (Conviction)', act:'BNSS/CrPC'},
+  {code:'CrPC 235', name:'दोषसिद्धि/दोषमुक्ति', act:'CrPC'},
+  {code:'BNSS 126', name:'परिवाद (Complaint)', act:'BNSS/CrPC'},
+  {code:'CrPC 156', name:'पुलिस जांच', act:'CrPC'},
+  {code:'BNSS 173', name:'FIR दर्ज', act:'BNSS/CrPC'},
+  {code:'CrPC 154', name:'FIR दर्ज', act:'CrPC'},
+
+  // CPC (Civil Procedure Code)
+  {code:'CPC Order 1', name:'पक्षकार (Parties)', act:'CPC'},
+  {code:'CPC Order 2', name:'वाद का फ्रेम', act:'CPC'},
+  {code:'CPC Order 7', name:'वादपत्र (Plaint)', act:'CPC'},
+  {code:'CPC Order 8', name:'लिखित कथन (Written Statement)', act:'CPC'},
+  {code:'CPC Order 9', name:'एकपक्षीय आदेश', act:'CPC'},
+  {code:'CPC Order 11', name:'दस्तावेज खोज (Discovery)', act:'CPC'},
+  {code:'CPC Order 12', name:'स्वीकृति (Admission)', act:'CPC'},
+  {code:'CPC Order 16', name:'साक्षी समन (Witness)', act:'CPC'},
+  {code:'CPC Order 17', name:'तारीख (Adjournment)', act:'CPC'},
+  {code:'CPC Order 18', name:'सुनवाई (Hearing)', act:'CPC'},
+  {code:'CPC Order 20', name:'डिक्री (Decree)', act:'CPC'},
+  {code:'CPC Order 21', name:'डिक्री निष्पादन', act:'CPC'},
+  {code:'CPC Order 22', name:'पक्षकार मृत्यु', act:'CPC'},
+  {code:'CPC Order 23', name:'वाद वापसी', act:'CPC'},
+  {code:'CPC Order 26', name:'कमीशन (Commission)', act:'CPC'},
+  {code:'CPC Order 38', name:'संलग्नता (Attachment)', act:'CPC'},
+  {code:'CPC Order 39', name:'अस्थाई निषेधाज्ञा (Injunction)', act:'CPC'},
+  {code:'CPC Order 40', name:'रिसीवर नियुक्ति', act:'CPC'},
+  {code:'CPC Order 41', name:'अपील (Appeal)', act:'CPC'},
+  {code:'CPC Order 43', name:'आदेश अपील', act:'CPC'},
+  {code:'CPC Section 9', name:'वाद संज्ञान', act:'CPC'},
+  {code:'CPC Section 11', name:'रेस जुडिकेटा', act:'CPC'},
+  {code:'CPC Section 34', name:'ब्याज (Interest)', act:'CPC'},
+  {code:'CPC Section 35', name:'वाद व्यय (Costs)', act:'CPC'},
+  {code:'CPC Section 47', name:'निष्पादन प्रश्न', act:'CPC'},
+  {code:'CPC Section 80', name:'सरकार को नोटिस', act:'CPC'},
+  {code:'CPC Section 100', name:'द्वितीय अपील', act:'CPC'},
+  {code:'CPC Section 115', name:'पुनरीक्षण (Revision)', act:'CPC'},
+
+  // Evidence Act / BSA
+  {code:'BSA 23', name:'स्वीकृति (Admission)', act:'BSA/Evidence'},
+  {code:'Evidence 17', name:'स्वीकृति (Admission)', act:'Evidence Act'},
+  {code:'BSA 26', name:'अभियुक्त की स्वीकृति', act:'BSA/Evidence'},
+  {code:'Evidence 24', name:'अभियुक्त की स्वीकृति', act:'Evidence Act'},
+  {code:'BSA 57', name:'विशेषज्ञ राय', act:'BSA/Evidence'},
+  {code:'Evidence 45', name:'विशेषज्ञ राय', act:'Evidence Act'},
+  {code:'BSA 62', name:'दस्तावेज (Documents)', act:'BSA/Evidence'},
+  {code:'Evidence 61', name:'दस्तावेज साबित करना', act:'Evidence Act'},
+  {code:'BSA 94', name:'साक्षी परीक्षण', act:'BSA/Evidence'},
+  {code:'Evidence 135', name:'साक्षी परीक्षण क्रम', act:'Evidence Act'},
+  {code:'BSA 111', name:'जिरह (Cross Examination)', act:'BSA/Evidence'},
+  {code:'Evidence 148', name:'जिरह (Cross Examination)', act:'Evidence Act'},
+  {code:'BSA 113', name:'दुश्मन साक्षी', act:'BSA/Evidence'},
+  {code:'Evidence 154', name:'दुश्मन साक्षी', act:'Evidence Act'},
+  {code:'BSA 116', name:'साक्षी पुनः परीक्षण', act:'BSA/Evidence'},
+  {code:'Evidence 157', name:'पूर्व कथन से समर्थन', act:'Evidence Act'},
+
+  // Consumer Protection Act 2019
+  {code:'CPA 2(7)', name:'उपभोक्ता परिभाषा', act:'Consumer Act'},
+  {code:'CPA 2(9)', name:'दोषपूर्ण वस्तु', act:'Consumer Act'},
+  {code:'CPA 2(11)', name:'सेवा में कमी', act:'Consumer Act'},
+  {code:'CPA 2(42)', name:'अनुचित व्यापार', act:'Consumer Act'},
+  {code:'CPA 35', name:'जिला आयोग शिकायत', act:'Consumer Act'},
+  {code:'CPA 47', name:'राज्य आयोग अधिकार', act:'Consumer Act'},
+  {code:'CPA 58', name:'राष्ट्रीय आयोग', act:'Consumer Act'},
+  {code:'CPA 39', name:'आयोग के आदेश', act:'Consumer Act'},
+  {code:'CPA 41', name:'अपील (Appeal)', act:'Consumer Act'},
+  {code:'CPA 72', name:'आदेश का उल्लंघन', act:'Consumer Act'},
+  {code:'CPA 81', name:'मध्यस्थता (Mediation)', act:'Consumer Act'},
+  {code:'CPA 2(17)', name:'निर्माता दायित्व', act:'Consumer Act'},
+];
+
+window._selectedDharas = [];
+
+function searchDhara(query) {
+  const dropdown = document.getElementById('dharaDropdown');
+  if (!query || query.length < 1) { dropdown.style.display = 'none'; return; }
+  const q = query.toLowerCase();
+  const results = DHARA_DB.filter(d =>
+    d.code.toLowerCase().includes(q) ||
+    d.name.toLowerCase().includes(q) ||
+    d.act.toLowerCase().includes(q)
+  ).slice(0, 15);
+
+  if (!results.length) { dropdown.style.display = 'none'; return; }
+
+  const actColors = {
+    'IPC': '#fee2e2', 'BNS': '#fce7f3', 'BNS/IPC': '#fce7f3',
+    'CrPC': '#dbeafe', 'BNSS': '#dbeafe', 'BNSS/CrPC': '#dbeafe',
+    'CPC': '#d1fae5', 'Evidence Act': '#fef3c7',
+    'BSA/Evidence': '#fef3c7', 'Consumer Act': '#ede9fe',
+  };
+
+  dropdown.innerHTML = results.map(d => {
+    const alreadySelected = (window._selectedDharas || []).some(x => x.code === d.code);
+    const bg = actColors[d.act] || '#f5f5f5';
+    return `
+      <div onclick="selectDhara('${d.code}', '${d.name.replace(/'/g,"\'")}', '${d.act}')"
+        style="padding:10px 12px;cursor:pointer;border-bottom:1px solid #f0f0f0;
+        display:flex;align-items:center;justify-content:space-between;
+        background:${alreadySelected ? '#f0f0f0' : 'white'};"
+        onmouseover="this.style.background='#fff8e8'" onmouseout="this.style.background='${alreadySelected ? '#f0f0f0' : 'white'}'">
+        <div>
+          <span style="background:${bg};border-radius:4px;padding:2px 6px;font-size:11px;font-weight:700;margin-right:6px;">${d.code}</span>
+          <span style="font-size:13px;">${d.name}</span>
+        </div>
+        <span style="font-size:10px;color:#999;">${d.act}</span>
+      </div>
+    `;
+  }).join('');
+  dropdown.style.display = 'block';
+}
+
+function selectDhara(code, name, act) {
+  if (!window._selectedDharas) window._selectedDharas = [];
+  if (window._selectedDharas.some(d => d.code === code)) {
+    showToast('यह धारा पहले से जुड़ी है!', true);
+    return;
+  }
+  window._selectedDharas.push({ code, name, act });
+  renderSelectedDharas();
+  document.getElementById('dharaDropdown').style.display = 'none';
+  document.getElementById('dharaSearch').value = '';
+}
+
+function renderSelectedDharas() {
+  const actColors = {
+    'IPC': '#fee2e2', 'BNS': '#fce7f3', 'BNS/IPC': '#fce7f3',
+    'CrPC': '#dbeafe', 'BNSS': '#dbeafe', 'BNSS/CrPC': '#dbeafe',
+    'CPC': '#d1fae5', 'Evidence Act': '#fef3c7',
+    'BSA/Evidence': '#fef3c7', 'Consumer Act': '#ede9fe',
+  };
+  const container = document.getElementById('selectedDharas');
+  if (!container) return;
+  container.innerHTML = (window._selectedDharas || []).map(d => {
+    const bg = actColors[d.act] || '#e8f4ff';
+    return `
+      <span style="background:${bg};border:1px solid rgba(0,0,0,0.1);border-radius:8px;
+        padding:4px 10px;font-size:12px;font-weight:600;display:flex;align-items:center;gap:6px;">
+        ${d.code} - ${d.name}
+        <span onclick="removeDhara('${d.code}')"
+          style="cursor:pointer;color:#999;font-size:14px;line-height:1;">&times;</span>
+      </span>
+    `;
+  }).join('');
+}
+
+function removeDhara(code) {
+  window._selectedDharas = (window._selectedDharas || []).filter(d => d.code !== code);
+  renderSelectedDharas();
+}
+
+// Close dropdown on outside click
+document.addEventListener('click', function(e) {
+  if (!e.target.closest('#dharaSearch') && !e.target.closest('#dharaDropdown')) {
+    const dd = document.getElementById('dharaDropdown');
+    if (dd) dd.style.display = 'none';
+  }
+});
+
+// ===== EDIT & DELETE FUNCTIONS =====
+let editingCaseId = null;
+let editingDiaryId = null;
+let editingFeeId = null;
+
+function editCase(id) {
+  const c = store.cases.find(x => x.id === id);
+  if (!c) return;
+  editingCaseId = id;
+  document.getElementById('caseNum').value = c.num || '';
+  document.getElementById('casePlaintiff').value = c.plaintiff || '';
+  document.getElementById('caseDefendant').value = c.defendant || '';
+  document.getElementById('caseCourt').value = c.court || 'जिला न्यायालय';
+  document.getElementById('caseCourtNum').value = c.courtNum || '';
+  document.getElementById('caseJudge').value = c.judge || '';
+  document.getElementById('caseType').value = c.type || 'दीवानी';
+  document.getElementById('caseNextDate').value = c.nextDate || '';
+  document.getElementById('casePurpose').value = c.purpose || '';
+  document.getElementById('caseClientPhone').value = c.clientPhone || '';
+  document.getElementById('caseNotes').value = c.notes || '';
+  document.querySelector('#caseModal .modal-title').textContent = '✏️ केस Edit करें';
+  document.querySelector('#caseModal .btn-primary').textContent = 'Update करें';
+  // Load dharas
+  window._selectedDharas = c.dharas || [];
+  renderSelectedDharas();
+  document.getElementById('caseModal').classList.add('open');
+}
+
+function deleteCase(id) {
+  if (confirm('क्या यह केस delete करना चाहते हैं?')) {
+    store.cases = store.cases.filter(x => x.id !== id);
+    saveStore(); renderAll();
+    showToast('✅ केस delete हो गया!');
+  }
+}
+
+function toggleCaseStatus(id) {
+  const c = store.cases.find(x => x.id === id);
+  if (!c) return;
+  const statuses = ['active', 'pending', 'closed'];
+  const next = statuses[(statuses.indexOf(c.status || 'active') + 1) % 3];
+  const labels = {active:'सक्रिय', pending:'लंबित', closed:'बंद'};
+  c.status = next;
+  saveStore(); renderAll();
+  showToast('✅ Status: ' + labels[next]);
+}
+
+function editDiary(id) {
+  const e = store.diary.find(x => x.id === id);
+  if (!e) return;
+  editingDiaryId = id;
+  document.getElementById('diaryTitle').value = e.title || '';
+  document.getElementById('diaryDate').value = e.date || '';
+  document.getElementById('diaryType').value = e.type || 'कोर्ट नोट्स';
+  document.getElementById('diaryCase').value = e.caseRef || '';
+  document.getElementById('diaryContent').value = e.content || '';
+  document.querySelectorAll('#tagSelector input').forEach(i => {
+    i.checked = (e.tags || []).includes(i.value);
+  });
+  document.querySelector('#diaryModal .modal-title').textContent = '✏️ डायरी Edit करें';
+  document.querySelector('#diaryModal .btn-primary').textContent = 'Update करें';
+  document.getElementById('diaryModal').classList.add('open');
+}
+
+function deleteDiary(id) {
+  if (confirm('क्या यह डायरी एंट्री delete करना चाहते हैं?')) {
+    store.diary = store.diary.filter(x => x.id !== id);
+    saveStore(); renderAll();
+    showToast('✅ डायरी एंट्री delete हो गई!');
+  }
+}
+
+function editFee(id) {
+  const f = store.fees.find(x => x.id === id);
+  if (!f) return;
+  editingFeeId = id;
+  document.getElementById('feeClient').value = f.client || '';
+  document.getElementById('feeCaseNum').value = f.caseNum || '';
+  document.getElementById('feeTotal').value = f.total || '';
+  document.getElementById('feeReceived').value = f.received || '';
+  document.getElementById('feeDate').value = f.date || '';
+  document.getElementById('feeMethod').value = f.method || 'नकद';
+  document.getElementById('feeNote').value = f.note || '';
+  document.querySelector('#feeModal .modal-title').textContent = '✏️ फीस Edit करें';
+  document.querySelector('#feeModal .btn-primary').textContent = 'Update करें';
+  document.getElementById('feeModal').classList.add('open');
+}
+
+function deleteFee(id) {
+  if (confirm('क्या यह फीस record delete करना चाहते हैं?')) {
+    store.fees = store.fees.filter(x => x.id !== id);
+    saveStore(); renderAll();
+    showToast('✅ फीस record delete हो गया!');
+  }
+}
+
+// ===== PWA: Service Worker =====
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(()=>{});
+  });
+}
+
+// ===== PWA: Install Banner =====
+let deferredPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  showInstallBanner();
+});
+
+function showInstallBanner() {
+  if (window.matchMedia('(display-mode: standalone)').matches) return;
+  if (document.getElementById('installBanner')) return;
+  const banner = document.createElement('div');
+  banner.id = 'installBanner';
+  banner.style.cssText = 'position:fixed;bottom:80px;left:12px;right:12px;background:linear-gradient(135deg,#2c1810,#3d2318);color:white;border-radius:14px;padding:14px 16px;display:flex;align-items:center;gap:12px;z-index:999;box-shadow:0 4px 24px rgba(0,0,0,0.4);border:1px solid rgba(200,150,12,0.3);animation:slideUp 0.4s ease;';
+  banner.innerHTML = `
+    <div style="font-size:28px">⚖️</div>
+    <div style="flex:1">
+      <div style="font-weight:600;font-size:14px;color:#f0d060">ऐप इंस्टॉल करें</div>
+      <div style="font-size:12px;color:rgba(255,255,255,0.6);margin-top:2px">Home Screen पर जोड़ें — Offline भी चलेगा</div>
+    </div>
+    <button onclick="installApp()" style="background:#c8960c;color:#1a1208;border:none;border-radius:10px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer;">इंस्टॉल करें</button>
+    <button onclick="document.getElementById('installBanner').remove()" style="background:none;border:none;color:rgba(255,255,255,0.4);font-size:20px;cursor:pointer;padding:0 4px">✕</button>
+  `;
+  document.body.appendChild(banner);
+}
+
+function installApp() {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  deferredPrompt.userChoice.then(r => {
+    if (r.outcome === 'accepted') { const b = document.getElementById('installBanner'); if(b) b.remove(); }
+    deferredPrompt = null;
+  });
+}
+
+window.addEventListener('load', () => {
+  setTimeout(() => {
+    if (window.matchMedia('(display-mode: standalone)').matches) return;
+    if (!deferredPrompt && !document.getElementById('installBanner')) {
+      const b = document.createElement('div');
+      b.style.cssText = 'position:fixed;bottom:80px;left:12px;right:12px;background:#1a3a6b;color:white;border-radius:12px;padding:12px 16px;font-size:13px;z-index:999;text-align:center;box-shadow:0 4px 16px rgba(0,0,0,0.3);line-height:1.6';
+      b.innerHTML = '📱 Chrome में खोलें → <b>⋮ Menu</b> → <b>"Add to Home Screen"</b> करें <span onclick="this.parentElement.remove()" style="float:right;cursor:pointer;opacity:0.5;font-size:18px">✕</span>';
+      document.body.appendChild(b);
+      setTimeout(() => { if(b.parentElement) b.remove(); }, 10000);
+    }
+  }, 3000);
+});
+</script>
+</body>
+</html>
